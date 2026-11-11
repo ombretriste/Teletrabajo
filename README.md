@@ -2,7 +2,7 @@
 
 *by OmT Finance*
 
-Versión **1.5.2** (se muestra en la pantalla de inicio). Las correcciones y ajustes suben el último número (1.0.1); las novedades, el del medio (1.1.0).
+Versión **1.6.0** (se muestra en la pantalla de inicio). Las correcciones y ajustes suben el último número (1.0.1); las novedades, el del medio (1.1.0).
 
 App web instalable (PWA) para llevar el control de los días de teletrabajo por trimestre, con un límite del 40% de los días laborables.
 
@@ -25,7 +25,7 @@ App web instalable (PWA) para llevar el control de los días de teletrabajo por 
 - **Días permitidos** = 40% de los laborables, redondeado hacia abajo al medio día.
 - **Disponibles** = permitidos − teletrabajo marcado.
 
-En el menú ⋯ están: ir al trimestre actual, **sincronización en la nube**, **opciones de visualización** (modo oscuro, claro o automático y cuatro fondos: Glaciar, Coral, Menta y Ámbar) y **exportar/importar calendario**.
+En el menú ⋯ están: ir al trimestre actual, **sincronización en la nube**, **instrucciones de uso** (seis apartados plegables), **opciones de visualización** (modo oscuro, claro o automático y cuatro fondos: Glaciar, Coral, Menta y Ámbar) y **exportar/importar calendario**.
 
 Los datos se guardan en el propio dispositivo (`localStorage` `teletrabajo:v1`) y, si se activa, en la nube cifrados (`u40:acct:*` en Upstash). Sin cuenta, para pasarlos a otro dispositivo usa exportar e importar calendario.
 

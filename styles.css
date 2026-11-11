@@ -997,3 +997,16 @@ main > :not(.brushes) {
 .info-sheet p { margin: 0; line-height: 1.45; }
 .info-sheet .sheet-title { margin: 0; }
 .info-actions { display: flex; justify-content: center; width: 100%; margin-top: 6px; }
+
+/* Instrucciones de uso */
+.help-sheet { max-height: 88dvh; overflow-y: auto; }
+.help-list { display: grid; gap: 8px; }
+.help-sec { border: 1px solid var(--line); border-radius: 14px; background: var(--surface-2); }
+.help-sec summary { display: flex; align-items: center; gap: 12px; padding: 12px 14px; cursor: pointer; list-style: none; }
+.help-sec summary::-webkit-details-marker { display: none; }
+.help-icon { flex: none; display: grid; color: var(--accent); }
+.help-sec summary b { flex: 1; min-width: 0; font-size: 15px; font-weight: 500; }
+.help-chev { color: var(--muted); display: grid; transition: transform .2s; }
+.help-sec[open] .help-chev { transform: rotate(180deg); }
+.help-sec ul { margin: 0; padding: 0 16px 14px 34px; display: grid; gap: 8px; font-size: 14px; line-height: 1.5; }
+.help-sec li b { font-weight: 600; }

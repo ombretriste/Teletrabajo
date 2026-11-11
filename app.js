@@ -1,7 +1,7 @@
 'use strict';
 
 // Versión de la app (se ve en la pantalla de inicio). Arreglos y ajustes: 1.0.x; novedades: 1.x.0.
-const APP_VERSION = '1.5.2';
+const APP_VERSION = '1.6.0';
 // Página de donaciones (Ko-fi). Mientras esté vacía, el botón «Invítame a un café» no se muestra.
 const DONATE_URL = 'https://ko-fi.com/omtapps';
 const STORAGE_KEY = 'teletrabajo:v1';
@@ -62,6 +62,7 @@ const ICONS = {
   upload: '<path d="M12 15V4M7.5 8.5L12 4l4.5 4.5"/><path d="M4 17v1.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V17"/>',
   allow: '<rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="M8.5 15h2M13.5 15h2"/>',
   sparkle: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>',
+  help: '<circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.9.7c0 1.7-2.5 2.2-2.5 3.8"/><circle cx="12" cy="17" r=".6" fill="currentColor"/>',
   counter: '<circle cx="12" cy="12" r="8"/><path d="M12 4v8l5.5 3"/><path d="M8 20.5h8"/>',
   cloud: '<path d="M7 18a4.5 4.5 0 0 1-.5-9A6 6 0 0 1 18 9.5a4 4 0 0 1-.5 8.5z"/><path d="M12 11v5M9.5 13.5L12 11l2.5 2.5"/>',
   refresh: '<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>',
@@ -553,6 +554,7 @@ const MENU = [
   { label: 'Opciones de visualización', path: '/visualizacion', icon: 'palette', run: () => openDisplaySheet() },
   { label: 'Exportar calendario', path: '/exportar', icon: 'download', run: () => exportCalendar() },
   { label: 'Importar calendario', path: '/importar', icon: 'upload', run: () => $('import-input').click() },
+  { label: 'Instrucciones de uso', path: '/instrucciones', icon: 'help', run: () => openHelpSheet() },
   { label: 'Información', path: '/informacion', icon: 'info', run: () => openInfoSheet() },
 ];
 
@@ -707,6 +709,69 @@ function openInfoSheet() {
   document.body.append(back);
   back.addEventListener('click', (e) => { if (e.target === back) closeSheet(); });
   back.querySelector('[data-close]').addEventListener('click', closeSheet);
+}
+
+// ---------- Instrucciones de uso (menú ⋯) ----------
+// Textos fijos. Cada apartado se abre y se cierra tocándolo; los abiertos se recuerdan mientras la app esté abierta.
+const HELP = [
+  { icon: 'today', title: 'Primeros pasos', items: [
+    '<b>Instálala en el móvil</b> para abrirla como una app más: en el iPhone o iPad, desde Safari, botón Compartir › <b>Añadir a pantalla de inicio</b>; en Android, desde Chrome, menú de los tres puntos › <b>Instalar aplicación</b>. En el ordenador funciona en el navegador.',
+    'Se ve un <b>trimestre</b> cada vez (Q1: enero–marzo, Q2: abril–junio…). Las flechas de abajo cambian de trimestre y al tocar el nombre del trimestre se vuelve al actual.',
+    'Los datos se guardan <b>en el dispositivo</b>. Para tenerlos en varios (móvil, tablet, ordenador), activa la sincronización en la nube (más abajo).',
+  ] },
+  { icon: 'counter', title: 'El resumen de arriba', items: [
+    '<b>Disponibles este trimestre</b>: los días de teletrabajo que aún puedes coger sin pasar del 40 %. Si te pasas, el número se pone en rojo y dice cuántos días estás por encima.',
+    '<b>Laborables</b>: días entre semana menos festivos, libre disposición, vacaciones y días con horas (los medios días libres cuentan la mitad).',
+    '<b>Permitidos</b>: el 40 % de los laborables, redondeado hacia abajo al medio día. <b>Teletrabajo</b>: los días que ya has marcado.',
+    '<b>Días pendientes</b> del año: vacaciones, vacaciones del año anterior (se pueden gastar hasta el 30 de junio), libre disposición (caducan el 31 de diciembre) y días que no caducan.',
+  ] },
+  { icon: 'tele', title: 'Marcar días', items: [
+    'Elige un <b>tipo de día</b> en los botones y toca los días del calendario. Para desmarcar un día, vuelve a tocarlo con el mismo tipo.',
+    '<b>Teletrabajo</b>, <b>Libre disposición</b>, <b>Vacaciones</b> y <b>Otros</b> tienen una flecha: al tocarlos se abre un menú con sus variantes (medio día, año anterior…). El botón muestra la que tengas elegida.',
+    'Un <b>medio día de teletrabajo</b> y un <b>medio día libre</b> se pueden combinar en el mismo día: marca uno y luego el otro.',
+    'Los <b>festivos nacionales</b> ya vienen marcados (incluido Viernes Santo). Los autonómicos o locales de tu zona márcalos con <b>Festivo</b>.',
+  ] },
+  { icon: 'other', title: 'Qué cuenta cada tipo', items: [
+    '<b>Teletrabajo</b> suma 1 día y <b>medio día de teletrabajo</b>, 0,5.',
+    '<b>Libre disposición</b>, <b>vacaciones</b> (también las del año anterior), <b>días con horas</b>, <b>días que no caducan</b> y <b>festivos</b> no cuentan como laborables: bajan los días permitidos.',
+    '<b>Medio día libre</b> cuenta medio día laborable y gasta medio día de libre disposición.',
+    '<b>Médico</b>, <b>Bajas</b> y <b>Otros</b> cuentan como laborables, pero sin teletrabajo.',
+  ] },
+  { icon: 'allow', title: 'Vacaciones, libre y días que no caducan', items: [
+    'En <b>⋯ › Días de vacaciones y libre</b> se cambian los días de cada año (por defecto 21 de vacaciones y 4 de libre disposición), también solo para años concretos.',
+    'En <b>⋯ › Días que no caducan</b> se suman con el <b>+</b> cada vez que te den uno. Se gastan al marcarlos con <b>Otros › Días que no caducan</b> y no caducan nunca.',
+  ] },
+  { icon: 'cloud', title: 'Nube y copias', items: [
+    '<b>⋯ › Sincronización en la nube</b>: con un usuario y una contraseña, tu calendario se mantiene igual en todos tus dispositivos. Para crear la cuenta hace falta la clave de registro. Si cambias días en dos sitios a la vez, de cada día se queda el último cambio.',
+    'El calendario se <b>cifra en tu dispositivo</b> antes de subirse: nadie más puede leerlo. Si olvidas la contraseña, los datos de la nube no se pueden recuperar.',
+    '<b>⋯ › Exportar calendario</b> guarda un archivo de texto con tus días y tus días por año; <b>Importar calendario</b> lo carga en otro dispositivo (sustituye el calendario que haya).',
+    '<b>⋯ › Opciones de visualización</b>: modo oscuro, claro o automático y el fondo.',
+  ] },
+];
+const helpOpen = new Set();
+function openHelpSheet() {
+  closeSheet();
+  const back = document.createElement('div');
+  back.className = 'sheet-backdrop';
+  back.innerHTML = `
+    <div class="sheet help-sheet" role="dialog" aria-modal="true" aria-label="Instrucciones de uso">
+      <h2 class="sheet-title">Instrucciones de uso</h2>
+      <p class="muted small">Toca cada apartado para ver cómo funciona.</p>
+      <div class="help-list">${HELP.map((h, i) => `
+        <details class="help-sec" data-h="${i}" ${helpOpen.has(i) ? 'open' : ''}>
+          <summary><span class="help-icon">${icon(h.icon, 20)}</span><b>${h.title}</b><span class="help-chev">${icon('chevron', 18)}</span></summary>
+          <ul>${h.items.map((t) => `<li>${t}</li>`).join('')}</ul>
+        </details>`).join('')}
+      </div>
+      <div class="body-actions"><button class="done-btn" type="button">Listo</button></div>
+    </div>`;
+  document.body.append(back);
+  back.addEventListener('click', (e) => { if (e.target === back) closeSheet(); });
+  back.querySelector('.done-btn').addEventListener('click', closeSheet);
+  back.querySelectorAll('.help-sec').forEach((d) => d.addEventListener('toggle', () => {
+    const i = Number(d.dataset.h);
+    if (d.open) helpOpen.add(i); else helpOpen.delete(i);
+  }));
 }
 
 // ---------- Opciones de visualización (modo y fondo) ----------
