@@ -1,7 +1,7 @@
 'use strict';
 
 // Versión de la app (se ve en la pantalla de inicio). Arreglos y ajustes: 1.0.x; novedades: 1.x.0.
-const APP_VERSION = '1.6.0';
+const APP_VERSION = '1.6.1';
 // Página de donaciones (Ko-fi). Mientras esté vacía, el botón «Invítame a un café» no se muestra.
 const DONATE_URL = 'https://ko-fi.com/omtapps';
 const STORAGE_KEY = 'teletrabajo:v1';
@@ -257,8 +257,8 @@ function quarterStats(year, quarter) {
   }
   s.allowedExact = s.working * RATIO;
   s.working = Math.round(s.working * 2) / 2;
-  // Con medios días, el máximo se redondea hacia abajo al medio día más cercano
-  s.allowed = Math.floor(s.allowedExact * 2 + 1e-9) / 2;
+  // Con medios días, el máximo se redondea al medio día más cercano (21,3 → 21,5; 21,2 → 21; 21,25 → 21,5)
+  s.allowed = Math.round(s.allowedExact * 2 + 1e-9) / 2;
   s.remaining = s.allowed - s.tele;
   s.pct = s.working ? (s.tele / s.working) * 100 : 0;
   return s;
@@ -722,7 +722,7 @@ const HELP = [
   { icon: 'counter', title: 'El resumen de arriba', items: [
     '<b>Disponibles este trimestre</b>: los días de teletrabajo que aún puedes coger sin pasar del 40 %. Si te pasas, el número se pone en rojo y dice cuántos días estás por encima.',
     '<b>Laborables</b>: días entre semana menos festivos, libre disposición, vacaciones y días con horas (los medios días libres cuentan la mitad).',
-    '<b>Permitidos</b>: el 40 % de los laborables, redondeado hacia abajo al medio día. <b>Teletrabajo</b>: los días que ya has marcado.',
+    '<b>Permitidos</b>: el 40 % de los laborables, redondeado al medio día más cercano (21,3 → 21,5; 21,2 → 21). <b>Teletrabajo</b>: los días que ya has marcado.',
     '<b>Días pendientes</b> del año: vacaciones, vacaciones del año anterior (se pueden gastar hasta el 30 de junio), libre disposición (caducan el 31 de diciembre) y días que no caducan.',
   ] },
   { icon: 'tele', title: 'Marcar días', items: [

@@ -2,7 +2,7 @@
 
 *by OmT Finance*
 
-Versión **1.6.0** (se muestra en la pantalla de inicio). Las correcciones y ajustes suben el último número (1.0.1); las novedades, el del medio (1.1.0).
+Versión **1.6.1** (se muestra en la pantalla de inicio). Las correcciones y ajustes suben el último número (1.0.1); las novedades, el del medio (1.1.0).
 
 App web instalable (PWA) para llevar el control de los días de teletrabajo por trimestre, con un límite del 40% de los días laborables.
 
@@ -22,7 +22,7 @@ App web instalable (PWA) para llevar el control de los días de teletrabajo por 
 - **Días laborables** = días entre semana − festivos − libre disposición − vacaciones (también del año anterior) − días con horas (los medios días libres, la mitad).
 - **Días pendientes**: vacaciones del año (21 por defecto), vacaciones del año anterior (hasta el 30 de junio) libre disposición (4 por defecto, caducan el 31 de diciembre) y días que no caducan. Los días de cada año se cambian en el menú ⋯ → Días de vacaciones y libre.
 - **Novedades**: tras una actualización, al entrar aparece un aviso con los cambios (con «No volver a mostrar»).
-- **Días permitidos** = 40% de los laborables, redondeado hacia abajo al medio día.
+- **Días permitidos** = 40% de los laborables, redondeado al medio día más cercano (21,3 → 21,5; 21,2 → 21).
 - **Disponibles** = permitidos − teletrabajo marcado.
 
 En el menú ⋯ están: ir al trimestre actual, **sincronización en la nube**, **instrucciones de uso** (seis apartados plegables), **opciones de visualización** (modo oscuro, claro o automático y cuatro fondos: Glaciar, Coral, Menta y Ámbar) y **exportar/importar calendario**.
