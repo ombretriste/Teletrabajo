@@ -1010,3 +1010,6 @@ main > :not(.brushes) {
 .help-sec[open] .help-chev { transform: rotate(180deg); }
 .help-sec ul { margin: 0; padding: 0 16px 14px 34px; display: grid; gap: 8px; font-size: 14px; line-height: 1.5; }
 .help-sec li b { font-weight: 600; }
+
+/* Cuadro Teletrabajo: «a hoy» bajo el porcentaje */
+.tiles .tile-sub { display: block; margin-top: 1px; font-size: 10px; letter-spacing: .08em; color: var(--muted); }

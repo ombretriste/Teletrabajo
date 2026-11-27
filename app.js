@@ -1,7 +1,7 @@
 'use strict';
 
 // Versión de la app (se ve en la pantalla de inicio). Arreglos y ajustes: 1.0.x; novedades: 1.x.0.
-const APP_VERSION = '1.6.1';
+const APP_VERSION = '1.7.0';
 // Página de donaciones (Ko-fi). Mientras esté vacía, el botón «Invítame a un café» no se muestra.
 const DONATE_URL = 'https://ko-fi.com/omtapps';
 const STORAGE_KEY = 'teletrabajo:v1';
@@ -236,10 +236,15 @@ function effectiveState(key) {
 
 // ---------- Cálculo ----------
 
-function quarterStats(year, quarter) {
+// upTo (fecha): cuenta solo hasta ese día incluido (para el % de teletrabajo hasta hoy)
+function quarterStats(year, quarter, upTo = null) {
   const s = { working: 0, tele: 0, off: 0, vacation: 0, vacprev: 0, hours: 0, nonexp: 0, holiday: 0, other: 0 };
   const start = new Date(year, quarter * 3, 1);
-  const end = new Date(year, quarter * 3 + 3, 1);
+  let end = new Date(year, quarter * 3 + 3, 1);
+  if (upTo) {
+    const next = new Date(upTo.getFullYear(), upTo.getMonth(), upTo.getDate() + 1);
+    if (next < end) end = next;
+  }
   for (const d = new Date(start); d < end; d.setDate(d.getDate() + 1)) {
     if (isWeekend(d)) continue;
     const state = effectiveState(dateKey(d.getFullYear(), d.getMonth(), d.getDate()));
@@ -295,7 +300,16 @@ function renderSummary(s) {
 
   $('s-working').textContent = fmt(s.working);
   $('s-allowed').textContent = fmt(s.allowed);
-  $('s-tele').textContent = fmt(s.tele);
+  // Teletrabajo: % de los laborables hasta hoy (incluido); cambia cada día. En trimestres pasados,
+  // el del trimestre entero; en los futuros, aún no hay.
+  const now = new Date();
+  const qStart = new Date(view.year, view.quarter * 3, 1);
+  const qEnd = new Date(view.year, view.quarter * 3 + 3, 1);
+  const current = now >= qStart && now < qEnd;
+  const upToNow = current ? quarterStats(view.year, view.quarter, now) : now >= qEnd ? s : null;
+  $('s-tele-sub').textContent = current ? 'a hoy' : upToNow ? 'trimestre' : 'sin empezar';
+  $('s-tele').textContent = upToNow && upToNow.working ? `${Math.round(upToNow.tele / upToNow.working * 100)}%` : '—';
+  $('s-tele').title = upToNow ? `${fmt(upToNow.tele)} de ${fmt(Math.round(upToNow.working * 2) / 2)} laborables${current ? ' hasta hoy' : ''}` : 'El trimestre aún no ha empezado';
   renderPending(view.year, view.quarter);
 }
 
@@ -722,7 +736,7 @@ const HELP = [
   { icon: 'counter', title: 'El resumen de arriba', items: [
     '<b>Disponibles este trimestre</b>: los días de teletrabajo que aún puedes coger sin pasar del 40 %. Si te pasas, el número se pone en rojo y dice cuántos días estás por encima.',
     '<b>Laborables</b>: días entre semana menos festivos, libre disposición, vacaciones y días con horas (los medios días libres cuentan la mitad).',
-    '<b>Permitidos</b>: el 40 % de los laborables, redondeado al medio día más cercano (21,3 → 21,5; 21,2 → 21). <b>Teletrabajo</b>: los días que ya has marcado.',
+    '<b>Permitidos</b>: el 40 % de los laborables, redondeado al medio día más cercano (21,3 → 21,5; 21,2 → 21). <b>Teletrabajo</b> (a hoy): el % de teletrabajo sobre los laborables transcurridos del trimestre, hoy incluido; cambia cada día (en trimestres pasados, el del trimestre entero).',
     '<b>Días pendientes</b> del año: vacaciones, vacaciones del año anterior (se pueden gastar hasta el 30 de junio), libre disposición (caducan el 31 de diciembre) y días que no caducan.',
   ] },
   { icon: 'tele', title: 'Marcar días', items: [
@@ -1258,6 +1272,11 @@ function openSyncSheet() {
 // Mientras la app está abierta, trae cada poco lo cambiado en otros dispositivos; y al volver a ella
 setInterval(() => { if (!document.hidden) syncNow(); }, SYNC_EVERY_MS);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncNow(); });
+// Cambio de día con la app abierta o al volver a ella: se repinta (el % «a hoy» y el día marcado como hoy)
+let shownDay = todayKey();
+const checkDay = () => { if (todayKey() !== shownDay) { shownDay = todayKey(); render(); } };
+setInterval(checkDay, 60 * 1000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkDay(); });
 
 // ---------- Aviso de novedades (al abrir la app tras una actualización) ----------
 // Sale en cada apertura hasta que se marca «No volver a mostrar»; la siguiente versión vuelve a avisar.
