@@ -1,7 +1,7 @@
 'use strict';
 
 // Versión de la app (se ve en la pantalla de inicio). Arreglos y ajustes: 1.0.x; novedades: 1.x.0.
-const APP_VERSION = '1.7.0';
+const APP_VERSION = '2.0.0';
 // Página de donaciones (Ko-fi). Mientras esté vacía, el botón «Invítame a un café» no se muestra.
 const DONATE_URL = 'https://ko-fi.com/omtapps';
 const STORAGE_KEY = 'teletrabajo:v1';
@@ -759,7 +759,7 @@ const HELP = [
     '<b>⋯ › Sincronización en la nube</b>: con un usuario y una contraseña, tu calendario se mantiene igual en todos tus dispositivos. Para crear la cuenta hace falta la clave de registro. Si cambias días en dos sitios a la vez, de cada día se queda el último cambio.',
     'El calendario se <b>cifra en tu dispositivo</b> antes de subirse: nadie más puede leerlo. Si olvidas la contraseña, los datos de la nube no se pueden recuperar.',
     '<b>⋯ › Exportar calendario</b> guarda un archivo de texto con tus días y tus días por año; <b>Importar calendario</b> lo carga en otro dispositivo (sustituye el calendario que haya).',
-    '<b>⋯ › Opciones de visualización</b>: modo oscuro, claro o automático y el fondo.',
+    '<b>⋯ › Opciones de visualización</b>: modo oscuro, claro o automático y el estilo: <b>Apple</b> (por defecto, fondo liso y colores del sistema) u <b>OmT</b> (el de siempre, con fondos de color a elegir).',
   ] },
 ];
 const helpOpen = new Set();
@@ -797,14 +797,17 @@ const WALLS = {
   ambar: { name: 'Ámbar', c: ['251 191 36', '253 224 71', '251 146 60', '217 119 6'] },
 };
 const lightQuery = matchMedia('(prefers-color-scheme: light)');
-let display = { theme: 'auto', wall: 'glaciar', ...load(DISPLAY_KEY, {}) };
+// Estilo: 'apple' (por defecto, como las apps de Apple) u 'omt' (el de siempre, con los fondos de color)
+let display = { theme: 'auto', wall: 'glaciar', ui: 'apple', ...load(DISPLAY_KEY, {}) };
 if (!WALLS[display.wall]) display.wall = 'glaciar'; // fondos que ya no existen
 
 function applyDisplay() {
   const light = display.theme === 'light' || (display.theme === 'auto' && lightQuery.matches);
   document.documentElement.dataset.theme = light ? 'light' : 'dark';
   document.documentElement.dataset.wall = WALLS[display.wall] ? display.wall : 'glaciar';
-  document.querySelector('meta[name="theme-color"]').setAttribute('content', light ? '#eef4fc' : '#07101f');
+  const apple = display.ui !== 'omt';
+  document.documentElement.dataset.ui = apple ? 'apple' : 'omt';
+  document.querySelector('meta[name="theme-color"]').setAttribute('content', apple ? (light ? '#f2f2f7' : '#000000') : light ? '#eef4fc' : '#07101f');
 }
 lightQuery.addEventListener('change', () => { if (display.theme === 'auto') applyDisplay(); });
 
@@ -839,15 +842,27 @@ function openDisplaySheet() {
             `<button type="button" data-theme-opt="${v}" class="${display.theme === v ? 'on' : ''}" aria-pressed="${display.theme === v}">${l}</button>`).join('')}
         </div>
         <p class="muted small">${display.theme === 'auto' ? 'Sigue el modo claro u oscuro del sistema.' : '&nbsp;'}</p>
-        <p class="opt-label">Fondo</p>
+        <p class="opt-label">Estilo</p>
+        <div class="seg" role="group" aria-label="Estilo">
+          ${[['apple', 'Apple'], ['omt', 'OmT']].map(([v, l]) =>
+            `<button type="button" data-ui-opt="${v}" class="${(display.ui === 'omt' ? 'omt' : 'apple') === v ? 'on' : ''}" aria-pressed="${(display.ui === 'omt' ? 'omt' : 'apple') === v}">${l}</button>`).join('')}
+        </div>
+        <p class="muted small">${display.ui === 'omt' ? 'El estilo de siempre, con fondos de color.' : 'Como las apps de Apple: fondo liso, tarjetas sin borde y colores del sistema.'}</p>
+        ${display.ui === 'omt' ? `<p class="opt-label">Fondo</p>
         <div class="walls">
           ${Object.entries(WALLS).map(([k, w]) =>
             `<button type="button" class="wall ${display.wall === k ? 'on' : ''}" data-wall-opt="${k}" style="background:${wallPreview(k)}" aria-pressed="${display.wall === k}">${w.name}</button>`).join('')}
-        </div>
+        </div>` : ''}
         <div class="body-actions"><button class="done-btn" type="button">Listo</button></div>
       </div>`;
     back.querySelectorAll('[data-theme-opt]').forEach((b) => b.addEventListener('click', () => {
       display.theme = b.dataset.themeOpt;
+      save(DISPLAY_KEY, display);
+      applyDisplay();
+      draw();
+    }));
+    back.querySelectorAll('[data-ui-opt]').forEach((b) => b.addEventListener('click', () => {
+      display.ui = b.dataset.uiOpt;
       save(DISPLAY_KEY, display);
       applyDisplay();
       draw();
@@ -1282,6 +1297,10 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 // Sale en cada apertura hasta que se marca «No volver a mostrar»; la siguiente versión vuelve a avisar.
 const SEEN_KEY = 'teletrabajo:seenVersion';
 const CHANGELOG = {
+  '2.0.0': [
+    ['palette', 'Nuevo estilo Apple', 'Fondo liso, tarjetas sin borde, iconos en cuadrados de color y los colores del sistema, como en UnderCTRL y PayCTRL. El estilo de siempre sigue en ⋯ › Opciones de visualización › OmT.'],
+    ['tele', 'Teletrabajo a hoy', 'El tercer cuadro muestra el % de teletrabajo sobre los laborables transcurridos del trimestre y cambia cada día.'],
+  ],
   '1.3.0': [
     ['cloud', 'Sincronización en la nube', 'En el menú ⋯ puedes entrar con tu usuario (la cuenta se crea con la misma clave de registro que en las otras apps) y tener el mismo calendario en el móvil, la tablet y el ordenador. Se cifra en tu dispositivo antes de subirse.'],
   ],

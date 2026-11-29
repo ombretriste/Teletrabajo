@@ -1,5 +1,5 @@
 // Cambia la versión al modificar archivos para que los móviles descarguen la nueva versión
-const CACHE = 'teletrabajo-v47';
+const CACHE = 'teletrabajo-v48';
 const ASSETS = [
   './',
   'index.html',
