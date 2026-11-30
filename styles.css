@@ -151,7 +151,9 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 }
 .sp-main { display: flex; flex-direction: column; align-items: center; gap: 22px; }
 .logo-slot { display: inline-flex; }
-.logo-mark { filter: drop-shadow(0 0 18px rgba(90, 169, 255, .3)); }
+.logo-mark { filter: drop-shadow(0 6px 18px rgba(10, 132, 255, .35)); }
+.splash .logo-tile { transform-origin: 60px 60px; opacity: 0; animation: logo-tile-in .45s ease forwards; }
+@keyframes logo-tile-in { from { opacity: 0; transform: scale(.82); } to { opacity: 1; transform: none; } }
 .wordmark { display: flex; flex-direction: column; align-items: center; gap: 10px; }
 .wm-name {
   font-family: -apple-system, "SF Pro Display", "Helvetica Neue", "Segoe UI", system-ui, sans-serif;
@@ -606,7 +608,7 @@ main {
 
 @media (prefers-reduced-motion: reduce) {
   body.entering .app, body.entering .app main, body.entering .splash, body.entering .sp-main,
-  .splash .logo-mark, .splash .logo-arc, .splash .logo-dot, .splash .wordmark, .splash .sp-version { animation-duration: .01s; animation-delay: 0s; }
+  .splash .logo-mark, .splash .logo-tile, .splash .logo-arc, .splash .logo-dot, .splash .wordmark, .splash .sp-version { animation-duration: .01s; animation-delay: 0s; }
 }
 
 /* ---------- Siempre en vertical: aviso al girar un móvil ---------- */
@@ -1062,9 +1064,9 @@ main > :not(.brushes) {
 :root[data-ui="apple"] .brush.active { box-shadow: 0 0 0 2px var(--c) inset !important; background: var(--surface-2) !important; }
 :root[data-ui="apple"] .month h2 { font-weight: 700 !important; font-size: 20px !important; }
 :root[data-ui="apple"] .wd { letter-spacing: 0 !important; font-size: 12px !important; font-weight: 600; }
-:root[data-ui="apple"] .day { border: 0 !important; border-radius: 50% !important; background: transparent; }
+/* Sin fondo propio: el círculo de color de cada tipo de día (.day.tele…) tiene que poder verse */
+:root[data-ui="apple"] .day { border: 0 !important; border-radius: 50% !important; }
 :root[data-ui="apple"] .day .num { font-size: 16px; }
-:root[data-ui="apple"] .day:not(.weekend):not([class*=" "]) { background: transparent; }
 :root[data-ui="apple"] .day.today { box-shadow: none !important; background: var(--accent) !important; color: #fff; }
 :root[data-ui="apple"] .day.today .num { font-weight: 700; }
 :root[data-ui="apple"] .day.weekend { opacity: 1 !important; background: transparent !important; color: color-mix(in srgb, var(--muted) 70%, transparent); }

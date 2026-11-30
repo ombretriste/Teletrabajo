@@ -1,7 +1,7 @@
 'use strict';
 
 // Versión de la app (se ve en la pantalla de inicio). Arreglos y ajustes: 1.0.x; novedades: 1.x.0.
-const APP_VERSION = '2.0.0';
+const APP_VERSION = '2.0.1';
 // Página de donaciones (Ko-fi). Mientras esté vacía, el botón «Invítame a un café» no se muestra.
 const DONATE_URL = 'https://ko-fi.com/omtapps';
 const STORAGE_KEY = 'teletrabajo:v1';
@@ -71,24 +71,29 @@ const ICONS = {
 const icon = (name, size = 22) =>
   `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
 
-// Logo de Up to 40%: anillo fino, anillo discontinuo, arco de 240° (como en las demás apps de OmT) y casa de líneas finas
+// Logo de Up to 40%: el icono de la app, una casa y un arco de 240° en blanco sobre un cuadrado redondeado
+// con degradado azul (como los iconos nuevos de UnderCTRL y PayCTRL). En la entrada el cuadrado aparece,
+// el arco se dibuja y sale el punto (clases logo-tile, logo-arc y logo-dot, animadas solo en .splash).
 let logoCount = 0;
 function logoSVG(size) {
   const id = `u40-g${logoCount++}`;
   return `
     <svg class="logo-mark" viewBox="0 0 120 120" width="${size}" height="${size}" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <defs>
-        <linearGradient id="${id}" x1="0" y1="1" x2="1" y2="0">
-          <stop offset="0" stop-color="#3b7bff"/><stop offset=".55" stop-color="#5aa9ff"/><stop offset="1" stop-color="#a5dcff"/>
+        <linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#5ac8fa"/><stop offset=".55" stop-color="#0a84ff"/><stop offset="1" stop-color="#5e5ce6"/>
+        </linearGradient>
+        <linearGradient id="${id}s" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#fff" stop-opacity=".28"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/>
         </linearGradient>
       </defs>
-      <circle cx="60" cy="60" r="52" stroke="url(#${id})" stroke-width="1.2" opacity=".55"/>
-      <circle cx="60" cy="60" r="42" stroke="url(#${id})" stroke-width=".8" stroke-dasharray="2 5" opacity=".6"/>
-      <path class="logo-arc" pathLength="1" d="M60 8 A52 52 0 1 1 14.97 86" stroke="url(#${id})" stroke-width="3"/>
-      <circle class="logo-dot" cx="14.97" cy="86" r="3" fill="#5aa9ff" stroke="none"/>
-      <path d="M38 62 L60 42 L82 62" stroke="url(#${id})" stroke-width="1.8"/>
-      <path d="M44 57 V80 H76 V57" stroke="url(#${id})" stroke-width="1.8"/>
-      <path d="M55 80 V69 H65 V80" stroke="url(#${id})" stroke-width="1.8"/>
+      <g class="logo-tile">
+        <rect width="120" height="120" rx="26.9" fill="url(#${id})"/>
+        <rect width="120" height="120" rx="26.9" fill="url(#${id}s)"/>
+      </g>
+      <path class="logo-arc" pathLength="1" d="M60 16 A44 44 0 1 1 21.9 82" stroke="#fff" stroke-width="6.5"/>
+      <circle class="logo-dot" cx="21.9" cy="82" r="5" fill="#fff" stroke="none"/>
+      <path d="M40 62 L60 44 L80 62 M45 59.5 V78 H75 V59.5 M55 78 V69 H65 V78" stroke="#fff" stroke-width="5.5"/>
     </svg>`;
 }
 document.querySelectorAll('[data-logo]').forEach((el) => { el.innerHTML = logoSVG(Number(el.dataset.logo)); });
