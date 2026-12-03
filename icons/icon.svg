@@ -5,12 +5,13 @@
   </defs>
   <rect width="512" height="512" fill="url(#bg)"/>
   <rect width="512" height="512" fill="url(#sh)"/>
-  <!-- Casa y arco blancos (mismas coordenadas que logoSVG, en una rejilla de 120) -->
+  <!-- Casa blanca con un signo de porcentaje (mismas coordenadas que logoSVG, en una rejilla de 120) -->
   <g transform="translate(-0.00 -0.00) scale(4.2667)">
   <g fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M60 16 A44 44 0 1 1 21.9 82" stroke-width="6.5"/>
-    <path d="M40 62 L60 44 L80 62 M45 59.5 V78 H75 V59.5 M55 78 V69 H65 V78" stroke-width="5.5"/>
+    <path d="M27 60 L60 31 L93 60 M37 52 V90 H83 V52" stroke-width="7.5"/>
+    <path d="M51 81 L69 61" stroke-width="5.5"/>
+    <circle cx="52.5" cy="63.5" r="4.5" stroke-width="5"/>
+    <circle cx="67.5" cy="78.5" r="4.5" stroke-width="5"/>
   </g>
-  <circle cx="21.9" cy="82" r="5" fill="#fff"/>
   </g>
 </svg>

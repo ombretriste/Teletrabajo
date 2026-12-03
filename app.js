@@ -1,7 +1,7 @@
 'use strict';
 
 // Versión de la app (se ve en la pantalla de inicio). Arreglos y ajustes: 1.0.x; novedades: 1.x.0.
-const APP_VERSION = '2.0.1';
+const APP_VERSION = '2.0.2';
 // Página de donaciones (Ko-fi). Mientras esté vacía, el botón «Invítame a un café» no se muestra.
 const DONATE_URL = 'https://ko-fi.com/omtapps';
 const STORAGE_KEY = 'teletrabajo:v1';
@@ -71,9 +71,9 @@ const ICONS = {
 const icon = (name, size = 22) =>
   `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
 
-// Logo de Up to 40%: el icono de la app, una casa y un arco de 240° en blanco sobre un cuadrado redondeado
-// con degradado azul (como los iconos nuevos de UnderCTRL y PayCTRL). En la entrada el cuadrado aparece,
-// el arco se dibuja y sale el punto (clases logo-tile, logo-arc y logo-dot, animadas solo en .splash).
+// Logo de Up to 40%: el icono de la app, una casa con un signo de porcentaje en blanco sobre un cuadrado
+// redondeado con degradado azul (como los iconos nuevos de UnderCTRL y PayCTRL). En la entrada el cuadrado
+// aparece, la casa se dibuja y sale el porcentaje (clases logo-tile, logo-arc y logo-dot, animadas en .splash).
 let logoCount = 0;
 function logoSVG(size) {
   const id = `u40-g${logoCount++}`;
@@ -91,9 +91,12 @@ function logoSVG(size) {
         <rect width="120" height="120" rx="26.9" fill="url(#${id})"/>
         <rect width="120" height="120" rx="26.9" fill="url(#${id}s)"/>
       </g>
-      <path class="logo-arc" pathLength="1" d="M60 16 A44 44 0 1 1 21.9 82" stroke="#fff" stroke-width="6.5"/>
-      <circle class="logo-dot" cx="21.9" cy="82" r="5" fill="#fff" stroke="none"/>
-      <path d="M40 62 L60 44 L80 62 M45 59.5 V78 H75 V59.5 M55 78 V69 H65 V78" stroke="#fff" stroke-width="5.5"/>
+      <path class="logo-arc" pathLength="1" d="M27 60 L60 31 L93 60 M37 52 V90 H83 V52" stroke="#fff" stroke-width="7.5"/>
+      <g class="logo-dot" stroke="#fff">
+        <path d="M51 81 L69 61" stroke-width="5.5"/>
+        <circle cx="52.5" cy="63.5" r="4.5" stroke-width="5"/>
+        <circle cx="67.5" cy="78.5" r="4.5" stroke-width="5"/>
+      </g>
     </svg>`;
 }
 document.querySelectorAll('[data-logo]').forEach((el) => { el.innerHTML = logoSVG(Number(el.dataset.logo)); });
