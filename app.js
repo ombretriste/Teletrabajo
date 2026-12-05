@@ -1,12 +1,13 @@
 'use strict';
 
 // Versión de la app (se ve en la pantalla de inicio). Arreglos y ajustes: 1.0.x; novedades: 1.x.0.
-const APP_VERSION = '2.0.2';
+const APP_VERSION = '2.1.0';
 // Página de donaciones (Ko-fi). Mientras esté vacía, el botón «Invítame a un café» no se muestra.
 const DONATE_URL = 'https://ko-fi.com/omtapps';
 const STORAGE_KEY = 'teletrabajo:v1';
 const DISPLAY_KEY = 'teletrabajo:display';
 const SYNC_KEY = 'teletrabajo:sync';
+const PLANT_KEY = 'teletrabajo:plant';
 const RATIO = 0.4;
 const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 const WEEKDAYS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
@@ -155,6 +156,33 @@ function nationalHolidays(year) {
   return list;
 }
 
+// Calendarios de planta (menú ⋯ › Cambiar calendario): festivos locales y días libres de cada planta,
+// que se suman a los nacionales y cuentan como festivos (no laborables). Se elige en cada dispositivo.
+// Getafe 2027: calendario «Jornada general y partida» de Airbus Getafe (CCOO). Sevilla, pendiente de su calendario.
+const PLANT_FREE = 'Día libre de planta';
+const PLANTS = {
+  getafe: { name: 'Getafe', days: {
+    '2027-03-19': 'San José',
+    '2027-03-25': 'Jueves Santo',
+    '2027-05-17': 'Festivo local',
+    '2027-08-16': 'Asunción de la Virgen (se pasa al lunes)',
+    '2027-01-04': PLANT_FREE, '2027-01-05': PLANT_FREE,
+    '2027-03-22': PLANT_FREE, '2027-03-23': PLANT_FREE, '2027-03-24': PLANT_FREE, '2027-03-29': PLANT_FREE,
+    '2027-10-11': PLANT_FREE,
+    '2027-12-07': PLANT_FREE, '2027-12-27': PLANT_FREE, '2027-12-28': PLANT_FREE, '2027-12-29': PLANT_FREE,
+    '2027-12-30': PLANT_FREE, '2027-12-31': PLANT_FREE,
+  } },
+  sevilla: { name: 'Sevilla', days: {} },
+};
+let plant = 'getafe';
+try { const p = localStorage.getItem(PLANT_KEY); if (PLANTS[p]) plant = p; } catch (_) { /* sin almacenamiento */ }
+// Festivos que se marcan solos: los nacionales y los de la planta elegida
+function holidaysFor(year) {
+  const out = { ...nationalHolidays(year) };
+  for (const [k, name] of Object.entries(PLANTS[plant].days)) if (k.startsWith(`${year}-`)) out[k] = name;
+  return out;
+}
+
 // ---------- Datos ----------
 
 function load(key, fallback) {
@@ -239,7 +267,7 @@ function persist() {
 function effectiveState(key) {
   if (data.days[key]) return data.days[key];
   const year = Number(key.slice(0, 4));
-  return nationalHolidays(year)[key] ? 'holiday' : null;
+  return holidaysFor(year)[key] ? 'holiday' : null;
 }
 
 // ---------- Cálculo ----------
@@ -371,7 +399,7 @@ function renderMonths(year, quarter) {
   const container = $('months');
   container.innerHTML = '';
   const today = todayKey();
-  const holidays = nationalHolidays(year);
+  const holidays = holidaysFor(year);
 
   for (let m = quarter * 3; m < quarter * 3 + 3; m++) {
     const card = document.createElement('div');
@@ -432,12 +460,12 @@ function renderMonths(year, quarter) {
 function renderHolidayList(year, quarter) {
   const ul = $('holiday-list');
   ul.innerHTML = '';
-  const entries = Object.entries(nationalHolidays(year))
+  const entries = Object.entries(holidaysFor(year))
     .filter(([key]) => Math.floor((Number(key.slice(5, 7)) - 1) / 3) === quarter)
     .sort(([a], [b]) => a.localeCompare(b));
 
   if (!entries.length) {
-    ul.innerHTML = '<li>No hay festivos nacionales en este trimestre.</li>';
+    ul.innerHTML = '<li>No hay festivos en este trimestre.</li>';
     return;
   }
   for (const [key, name] of entries) {
@@ -572,6 +600,7 @@ const MENU = [
   { label: 'Ir al trimestre actual', path: '/trimestre-actual', icon: 'today', run: () => goToday() },
   { label: 'Días de vacaciones y libre', path: '/dias-por-ano', icon: 'allow', run: () => openAllowanceSheet() },
   { label: 'Días que no caducan', path: '/dias-no-caducan', icon: 'nonexp', run: () => openNonexpSheet() },
+  { label: 'Cambiar calendario', path: '/calendario-planta', icon: 'today', run: () => openPlantSheet() },
   { label: 'Sincronización en la nube', path: '/sincronizacion', icon: 'cloud', run: () => openSyncSheet() },
   { label: 'Opciones de visualización', path: '/visualizacion', icon: 'palette', run: () => openDisplaySheet() },
   { label: 'Exportar calendario', path: '/exportar', icon: 'download', run: () => exportCalendar() },
@@ -733,6 +762,42 @@ function openInfoSheet() {
   back.querySelector('[data-close]').addEventListener('click', closeSheet);
 }
 
+// ---------- Calendario de planta (menú ⋯) ----------
+function renderPlant() {
+  $('plant-name').textContent = PLANTS[plant].name;
+  $('holiday-title').textContent = `Festivos del trimestre · ${PLANTS[plant].name}`;
+}
+function openPlantSheet() {
+  closeSheet();
+  const back = document.createElement('div');
+  back.className = 'sheet-backdrop';
+  document.body.append(back);
+  back.addEventListener('click', (e) => { if (e.target === back) closeSheet(); });
+  const draw = () => {
+    const n = Object.keys(PLANTS[plant].days).length;
+    back.innerHTML = `
+      <div class="sheet" role="dialog" aria-modal="true" aria-label="Cambiar calendario">
+        <h2 class="sheet-title">Cambiar calendario</h2>
+        <p class="muted small">Los festivos locales y los días libres de la planta se marcan solos como festivos, además de los nacionales.</p>
+        <div class="seg" role="group" aria-label="Calendario">
+          ${Object.entries(PLANTS).map(([k, p]) =>
+            `<button type="button" data-plant="${k}" class="${plant === k ? 'on' : ''}" aria-pressed="${plant === k}">${p.name}</button>`).join('')}
+        </div>
+        <p class="muted small">${n ? `${PLANTS[plant].name}: ${n} días de 2027 (festivos locales y días libres).` : `${PLANTS[plant].name}: aún sin días propios; solo los festivos nacionales.`}</p>
+        <div class="body-actions"><button class="done-btn" type="button">Listo</button></div>
+      </div>`;
+    back.querySelectorAll('[data-plant]').forEach((b) => b.addEventListener('click', () => {
+      plant = b.dataset.plant;
+      try { localStorage.setItem(PLANT_KEY, plant); } catch (_) { /* sin almacenamiento */ }
+      renderPlant();
+      render();
+      draw();
+    }));
+    back.querySelector('.done-btn').addEventListener('click', closeSheet);
+  };
+  draw();
+}
+
 // ---------- Instrucciones de uso (menú ⋯) ----------
 // Textos fijos. Cada apartado se abre y se cierra tocándolo; los abiertos se recuerdan mientras la app esté abierta.
 const HELP = [
@@ -751,7 +816,7 @@ const HELP = [
     'Elige un <b>tipo de día</b> en los botones y toca los días del calendario. Para desmarcar un día, vuelve a tocarlo con el mismo tipo.',
     '<b>Teletrabajo</b>, <b>Libre disposición</b>, <b>Vacaciones</b> y <b>Otros</b> tienen una flecha: al tocarlos se abre un menú con sus variantes (medio día, año anterior…). El botón muestra la que tengas elegida.',
     'Un <b>medio día de teletrabajo</b> y un <b>medio día libre</b> se pueden combinar en el mismo día: marca uno y luego el otro.',
-    'Los <b>festivos nacionales</b> ya vienen marcados (incluido Viernes Santo). Los autonómicos o locales de tu zona márcalos con <b>Festivo</b>.',
+    'Los <b>festivos nacionales</b> ya vienen marcados (incluido Viernes Santo), y también los festivos locales y días libres de tu planta: elígela en <b>⋯ › Cambiar calendario</b> (Getafe o Sevilla; su nombre sale arriba). Otros festivos márcalos con <b>Festivo</b>.',
   ] },
   { icon: 'other', title: 'Qué cuenta cada tipo', items: [
     '<b>Teletrabajo</b> suma 1 día y <b>medio día de teletrabajo</b>, 0,5.',
@@ -1305,6 +1370,9 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 // Sale en cada apertura hasta que se marca «No volver a mostrar»; la siguiente versión vuelve a avisar.
 const SEEN_KEY = 'teletrabajo:seenVersion';
 const CHANGELOG = {
+  '2.1.0': [
+    ['holiday', 'Calendario de planta', 'En ⋯ › Cambiar calendario eliges Getafe o Sevilla. Los festivos locales y los días libres de la planta se marcan solos como festivos (Getafe 2027 ya está incluido). El nombre sale arriba, junto al título.'],
+  ],
   '2.0.0': [
     ['palette', 'Nuevo estilo Apple', 'Fondo liso, tarjetas sin borde, iconos en cuadrados de color y los colores del sistema, como en UnderCTRL y PayCTRL. El estilo de siempre sigue en ⋯ › Opciones de visualización › OmT.'],
     ['tele', 'Teletrabajo a hoy', 'El tercer cuadro muestra el % de teletrabajo sobre los laborables transcurridos del trimestre y cambia cada día.'],
@@ -1458,6 +1526,7 @@ window.addEventListener('resize', updateFade);
 new ResizeObserver(updateFade).observe(document.querySelector('main'));
 
 applyDisplay();
+renderPlant();
 render();
 syncNow();
 

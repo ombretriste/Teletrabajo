@@ -2,7 +2,7 @@
 
 *by OmT Finance*
 
-Versión **2.0.2** (se muestra en la pantalla de inicio). Las correcciones y ajustes suben el último número (1.0.1); las novedades, el del medio (1.1.0).
+Versión **2.1.0** (se muestra en la pantalla de inicio). Las correcciones y ajustes suben el último número (1.0.1); las novedades, el del medio (1.1.0).
 
 App web instalable (PWA) para llevar el control de los días de teletrabajo por trimestre, con un límite del 40% de los días laborables.
 
@@ -12,6 +12,7 @@ App web instalable (PWA) para llevar el control de los días de teletrabajo por 
 - Siempre en vertical: en Android la app instalada se bloquea en vertical; en iPhone, que no permite bloquearla, se muestra un aviso para girar el móvil.
 - Calendario de cada trimestre (Q1: ene–mar, Q2: abr–jun, Q3: jul–sep, Q4: oct–dic), que se cambia desde la barra inferior. Al tocar el nombre del trimestre se vuelve al actual.
 - Festivos nacionales de España marcados automáticamente (incluido Viernes Santo, que se calcula cada año).
+- **Calendario de planta** (⋯ › Cambiar calendario, por dispositivo): Getafe (por defecto) o Sevilla. Sus festivos locales y días libres (`PLANTS` en `app.js`) se marcan solos como festivos; el nombre sale arriba junto al título. Getafe 2027 viene del calendario «Jornada general y partida» de Airbus Getafe; Sevilla aún no tiene días.
 - Tipos de día (se desmarcan volviendo a tocar el día). Seis botones: Teletrabajo, Libre disposición, Vacaciones y Otros abren un menú con sus variantes; Días con horas y Festivo van solos:
   - **Teletrabajo**: suma 1.
   - **Medio día teletrabajo**: suma 0,5.

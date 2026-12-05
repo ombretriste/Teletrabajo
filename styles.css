@@ -1099,3 +1099,7 @@ main > :not(.brushes) {
 :root[data-ui="apple"] .fld, :root[data-ui="apple"] .alw-field { border: 0; background: var(--surface-2); border-radius: 10px; }
 :root[data-ui="apple"] .help-sec { border: 0; background: var(--surface-2); }
 :root[data-ui="apple"] .whatsnew, :root[data-ui="apple"] .install-sheet { border: 0; }
+
+/* Nombre del calendario de planta, a la derecha del título */
+.plant-name { flex: none; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); font-size: 12px; font-weight: 500; letter-spacing: .02em; white-space: nowrap; }
+:root[data-ui="apple"] .plant-name { border: 0; background: var(--surface); color: var(--accent); font-size: 13px; font-weight: 600; letter-spacing: 0; }
