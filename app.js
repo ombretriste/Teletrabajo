@@ -1,7 +1,7 @@
 'use strict';
 
 // Versión de la app (se ve en la pantalla de inicio). Arreglos y ajustes: 1.0.x; novedades: 1.x.0.
-const APP_VERSION = '2.2.1';
+const APP_VERSION = '2.3.0';
 // Página de donaciones (Ko-fi). Mientras esté vacía, el botón «Invítame a un café» no se muestra.
 const DONATE_URL = 'https://ko-fi.com/omtapps';
 const STORAGE_KEY = 'teletrabajo:v1';
@@ -66,6 +66,7 @@ const ICONS = {
   allow: '<rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="M8.5 15h2M13.5 15h2"/>',
   sparkle: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>',
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.9.7c0 1.7-2.5 2.2-2.5 3.8"/><circle cx="12" cy="17" r=".6" fill="currentColor"/>',
+  next: '<path d="M10 7l5 5-5 5"/>',
   bell: '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
   payday: '<rect x="2.5" y="6.5" width="19" height="11" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6 9.5v5M18 9.5v5"/>',
   counter: '<circle cx="12" cy="12" r="8"/><path d="M12 4v8l5.5 3"/><path d="M8 20.5h8"/>',
@@ -349,34 +350,106 @@ function render() {
   renderHolidayList(year, quarter);
 }
 
-function renderSummary(s) {
-  const over = s.remaining < 0;
-  const n = Math.abs(s.remaining);
-  const plural = n === 1 ? '' : 's';
-  $('remaining').textContent = fmt(n);
-  $('remaining-label').textContent = over ? `día${plural} por encima del 40%` : `día${plural} de teletrabajo`;
-  document.querySelector('.summary').classList.toggle('over', over);
-
-  const ratio = s.allowed ? Math.min(s.tele / s.allowed, 1) : (s.tele ? 1 : 0);
-  $('progress-fill').style.width = `${ratio * 100}%`;
-  $('progress').setAttribute('aria-valuemax', String(s.allowed));
-  $('progress').setAttribute('aria-valuenow', String(s.tele));
-  $('progress-text').textContent =
-    `${fmt(s.tele)} de ${fmt(s.allowed)} días usados (${s.pct.toFixed(0)}% actual) · 40% de ${s.working} laborables = ${s.allowedExact.toFixed(1).replace('.', ',')}`;
-
-  $('s-working').textContent = fmt(s.working);
-  $('s-allowed').textContent = fmt(s.allowed);
-  // Teletrabajo: % de los laborables hasta hoy (incluido); cambia cada día. En trimestres pasados,
-  // el del trimestre entero; en los futuros, aún no hay.
+// Resumen en modo tarjeta: disponibles del trimestre, anillo con el cupo gastado, % a hoy y los
+// pendientes del año. Al pulsarla se abre el resumen grande (openSummaryPop).
+const ring = (pct) => {
+  const r = 32;
+  const c = 2 * Math.PI * r;
+  return `<svg viewBox="0 0 76 76" aria-hidden="true"><circle cx="38" cy="38" r="${r}" fill="none" stroke="rgba(255,255,255,.25)" stroke-width="8"/>${pct > 0 ? `<circle cx="38" cy="38" r="${r}" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-dasharray="${c * Math.min(pct, 1)} ${c}"/>` : ''}</svg>`;
+};
+// % de teletrabajo hasta hoy (trimestre actual), del trimestre entero (pasados) o null (futuros)
+function toDate(s) {
   const now = new Date();
   const qStart = new Date(view.year, view.quarter * 3, 1);
   const qEnd = new Date(view.year, view.quarter * 3 + 3, 1);
   const current = now >= qStart && now < qEnd;
-  const upToNow = current ? quarterStats(view.year, view.quarter, now) : now >= qEnd ? s : null;
-  $('s-tele-sub').textContent = current ? 'a hoy' : upToNow ? 'trimestre' : 'sin empezar';
-  $('s-tele').textContent = upToNow && upToNow.working ? `${Math.round(upToNow.tele / upToNow.working * 100)}%` : '—';
-  $('s-tele').title = upToNow ? `${fmt(upToNow.tele)} de ${fmt(Math.round(upToNow.working * 2) / 2)} laborables${current ? ' hasta hoy' : ''}` : 'El trimestre aún no ha empezado';
-  renderPending(view.year, view.quarter);
+  const u = current ? quarterStats(view.year, view.quarter, now) : now >= qEnd ? s : null;
+  return { current, u, pct: u && u.working ? Math.round((u.tele / u.working) * 100) : null };
+}
+function renderSummary(s) {
+  const { year, quarter } = view;
+  const over = s.remaining < 0;
+  const used = s.allowed ? s.tele / s.allowed : (s.tele ? 1 : 0);
+  const t = toDate(s);
+  const b = balances(year);
+  const n = Math.abs(s.remaining);
+  const card = $('sum-card');
+  card.classList.toggle('over', over);
+  card.innerHTML = `
+    <span class="sc-shine"></span>
+    <span class="sc-top"><span class="sc-pill">${icon('tele', 14)} Q${quarter + 1} ${year}</span><span class="sc-pct">${t.pct == null ? 'Sin empezar' : `${t.pct} % ${t.current ? 'a hoy' : 'del trimestre'}`}</span></span>
+    <span class="sc-body"><span class="sc-ring">${ring(used)}<b>${Math.round(used * 100)}%</b></span>
+      <span class="sc-text"><span class="sc-big">${fmt(n)}</span><span class="sc-label">${over ? `día${n === 1 ? '' : 's'} por encima del 40 %` : `día${n === 1 ? '' : 's'} de teletrabajo disponible${n === 1 ? '' : 's'}`}</span><span class="sc-sub">${fmt(s.tele)} de ${fmt(s.allowed)} usados · ${fmt(s.working)} laborables</span></span></span>
+    <span class="sc-chips">
+      <span class="sc-chip${b.vacation < 0 ? ' neg' : ''}"><b>${fmt(b.vacation)}</b><small>Vacaciones</small></span>
+      <span class="sc-chip${b.prev < 0 ? ' neg' : ''}"><b>${quarter >= 2 ? '—' : fmt(b.prev)}</b><small>Año ant.</small></span>
+      <span class="sc-chip${b.off < 0 ? ' neg' : ''}"><b>${fmt(b.off)}</b><small>Libre disp.</small></span>
+      <span class="sc-chip${b.nonexp < 0 ? ' neg' : ''}"><b>${fmt(b.nonexp)}</b><small>No caducan</small></span>
+    </span>
+    <span class="sc-foot"><span>Pendientes ${year}</span><span class="sc-tap">Ver resumen ${icon('next', 14)}</span></span>`;
+}
+$('sum-card').addEventListener('click', () => { track('/resumen'); openSummaryPop(); });
+
+// Resumen grande del trimestre (emergente)
+function openSummaryPop() {
+  const { year, quarter } = view;
+  const s = quarterStats(year, quarter);
+  const t = toDate(s);
+  const used = s.allowed ? s.tele / s.allowed : (s.tele ? 1 : 0);
+  const b = balances(year);
+  // Reparto de los días marcados del trimestre
+  const c = { tele: 0, vacation: 0, off: 0, medical: 0, other: 0 };
+  for (const [k, st] of Object.entries(data.days)) {
+    if (Number(k.slice(0, 4)) !== year || Math.floor((Number(k.slice(5, 7)) - 1) / 3) !== quarter) continue;
+    if (isWeekend(new Date(Number(k.slice(0, 4)), Number(k.slice(5, 7)) - 1, Number(k.slice(8, 10))))) continue;
+    if (st === 'tele') c.tele++;
+    else if (st === 'half') c.tele += 0.5;
+    else if (st === 'mix') { c.tele += 0.5; c.off += 0.5; }
+    else if (st === 'vacation' || st === 'vacprev') c.vacation++;
+    else if (st === 'off') c.off++;
+    else if (st === 'halfoff') c.off += 0.5;
+    else if (st === 'medical' || st === 'sick') c.medical++;
+    else if (st !== 'holiday') c.other++;
+  }
+  const parts = [['tele', 'Teletrabajo', 'tele'], ['vacation', 'Vacaciones', 'vacation'], ['off', 'Libre disp.', 'off'], ['medical', 'Médico y bajas', 'other'], ['other', 'Otros', 'hours']]
+    .filter(([k]) => c[k]);
+  const total = Math.max(1, s.working + c.vacation + c.off);
+  const today = todayKey();
+  const nextPay = payKeys().find((k) => k >= today);
+  const y = Number(today.slice(0, 4));
+  const nextHol = Object.keys({ ...holidaysFor(y), ...holidaysFor(y + 1) }).sort()
+    .find((k) => k > today && !isWeekend(new Date(Number(k.slice(0, 4)), Number(k.slice(5, 7)) - 1, Number(k.slice(8, 10)))));
+  const row = (ic, color, label, sub, val) => `<div class="sp2-row"><span class="sp2-ic" style="background:${color}">${icon(ic, 18)}</span><span>${label}<small>${sub}</small></span><b>${val}</b></div>`;
+  closeSheet();
+  const back = document.createElement('div');
+  back.className = 'sheet-backdrop blur center';
+  back.innerHTML = `<div class="sheet sum-pop" role="dialog" aria-modal="true" aria-label="Resumen del trimestre">
+    <div class="sp2-hero${s.remaining < 0 ? ' over' : ''}"><span class="sc-ring">${ring(used)}<b>${Math.round(used * 100)}%</b></span>
+      <span class="sc-text"><h2>Q${quarter + 1} ${year} · ${PLANTS[plant].name}</h2><span class="sc-big">${fmt(Math.abs(s.remaining))}</span><span class="sc-label">${s.remaining < 0 ? 'días por encima del 40 %' : 'días disponibles'}</span><span class="sc-sub">${t.pct == null ? 'El trimestre aún no ha empezado' : t.current ? `Vas al ${t.pct} % de teletrabajo a hoy` : `${t.pct} % de teletrabajo en el trimestre`}</span></span></div>
+    <div class="sp2-sec"><p>Este trimestre</p>
+      ${parts.length ? `<div class="sp2-bar">${parts.map(([k, , v]) => `<i style="width:${(c[k] / total) * 100}%;background:var(--${v})"></i>`).join('')}</div>
+      <div class="sp2-legend">${parts.map(([k, l, v]) => `<span style="--dot:var(--${v})">${l} ${fmt(c[k])}</span>`).join('')}</div>` : '<p class="muted small">Aún no hay días marcados en este trimestre.</p>'}
+      <div class="sp2-list">
+        ${row('today', 'var(--accent)', 'Laborables', t.current ? `${fmt(t.u.working)} hasta hoy` : 'del trimestre', fmt(s.working))}
+        ${row('allow', '#34c759', 'Permitidos (40 %)', `exacto ${s.allowedExact.toFixed(1).replace('.', ',')}`, fmt(s.allowed))}
+        ${row('tele', 'var(--tele)', 'Teletrabajo marcado', t.current ? `${fmt(t.u.tele)} hasta hoy` : `${Math.round(s.pct)} % de los laborables`, fmt(s.tele))}
+      </div></div>
+    <div class="sp2-sec"><p>Días pendientes ${year}</p>
+      <div class="sp2-list">
+        ${row('vacation', 'var(--vacation)', 'Vacaciones', `${allowance(String(year), 'vacation')} al año`, fmt(b.vacation))}
+        ${row('vacprev', 'var(--vacprev)', 'Vacaciones año anterior', quarter >= 2 ? 'caducaron el 30 de junio' : 'hasta el 30 de junio', quarter >= 2 ? '—' : fmt(b.prev))}
+        ${row('off', 'var(--off)', 'Libre disposición', 'caducan el 31 de diciembre', fmt(b.off))}
+        ${row('nonexp', 'var(--nonexp)', 'No caducan', `${fmt(data.nonexp)} ganados · ${fmt(b.nonexpUsed)} usados`, fmt(b.nonexp))}
+      </div></div>
+    ${nextPay || nextHol ? `<div class="sp2-sec"><p>Próximamente</p>
+      <div class="sp2-list">
+        ${nextPay ? row('payday', 'var(--pay)', PAY_NAME[payOf(nextPay)], longDate(nextPay), nextPay === today ? 'Hoy' : `${daysBetween(today, nextPay)} d`) : ''}
+        ${nextHol ? row('holiday', 'var(--holiday)', holidaysFor(Number(nextHol.slice(0, 4)))[nextHol], longDate(nextHol), `${daysBetween(today, nextHol)} d`) : ''}
+      </div></div>` : ''}
+    <button class="done-btn" type="button">Cerrar</button>
+  </div>`;
+  document.body.append(back);
+  back.addEventListener('click', (e) => { if (e.target === back || e.target.closest('.done-btn')) closeSheet(); });
 }
 
 // Días pendientes de consumir en el año del trimestre que se ve:
@@ -406,24 +479,6 @@ function balances(year) {
   };
 }
 
-function renderPending(year, quarter) {
-  const b = balances(year);
-  $('pend-year').textContent = year;
-  const put = (id, v, text) => {
-    const el = $(id);
-    el.textContent = text ?? fmt(v);
-    el.classList.toggle('neg', v < 0);
-  };
-  put('p-vac', b.vacation);
-  put('p-off', b.off);
-  put('p-nonexp', b.nonexp);
-  $('p-nonexp').title = `${fmt(data.nonexp)} ganados · ${fmt(b.nonexpUsed)} usados`;
-  // Las del año anterior caducan el 30 de junio: en el 2.º semestre ya no se pueden usar
-  if (quarter >= 2) put('p-prev', 0, b.prev > 0 ? 'Caducadas' : '0');
-  else put('p-prev', b.prev);
-  $('p-vac').title = `${allowance(String(year), 'vacation')} días al año`;
-  $('p-off').title = `${allowance(String(year), 'off')} días al año`;
-}
 
 function renderMonths(year, quarter) {
   const container = $('months');
@@ -861,10 +916,10 @@ const HELP = [
     'Los datos se guardan <b>en el dispositivo</b>. Para tenerlos en varios (móvil, tablet, ordenador), activa la sincronización en la nube (más abajo).',
   ] },
   { icon: 'counter', title: 'El resumen de arriba', items: [
-    '<b>Disponibles este trimestre</b>: los días de teletrabajo que aún puedes coger sin pasar del 40 %. Si te pasas, el número se pone en rojo y dice cuántos días estás por encima.',
-    '<b>Laborables</b>: días entre semana menos festivos, libre disposición, vacaciones y días con horas (los medios días libres cuentan la mitad).',
-    '<b>Permitidos</b>: el 40 % de los laborables, redondeado al medio día más cercano (21,3 → 21,5; 21,2 → 21). <b>Teletrabajo</b> (a hoy): el % de teletrabajo sobre los laborables transcurridos del trimestre, hoy incluido; cambia cada día (en trimestres pasados, el del trimestre entero).',
-    '<b>Días pendientes</b> del año: vacaciones, vacaciones del año anterior (se pueden gastar hasta el 30 de junio), libre disposición (caducan el 31 de diciembre) y días que no caducan.',
+    'La <b>tarjeta</b> de arriba muestra los días de teletrabajo que aún puedes coger en el trimestre sin pasar del 40 %. Si te pasas, se vuelve roja y dice cuántos días estás por encima.',
+    'El <b>anillo</b> es la parte del cupo que ya has gastado, y arriba a la derecha sale el % de teletrabajo sobre los laborables transcurridos, hoy incluido (cambia cada día).',
+    'Abajo, los <b>días pendientes</b> del año: vacaciones, vacaciones del año anterior (hasta el 30 de junio), libre disposición (caducan el 31 de diciembre) y días que no caducan.',
+    'Al <b>tocar la tarjeta</b> se abre el resumen completo: reparto de los días del trimestre, laborables, permitidos (el 40 % redondeado al medio día más cercano: 21,3 → 21,5; 21,2 → 21), pendientes y la próxima nómina y el próximo festivo.',
   ] },
   { icon: 'tele', title: 'Marcar días', items: [
     'Elige un <b>tipo de día</b> en los botones y toca los días del calendario. Para desmarcar un día, vuelve a tocarlo con el mismo tipo.',
@@ -1810,6 +1865,9 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 // Sale en cada apertura hasta que se marca «No volver a mostrar»; la siguiente versión vuelve a avisar.
 const SEEN_KEY = 'teletrabajo:seenVersion';
 const CHANGELOG = {
+  '2.3.0': [
+    ['counter', 'Resumen en tarjeta', 'El resumen de arriba es ahora una tarjeta con los días disponibles, un anillo con el cupo gastado y los pendientes del año. Al tocarla se abre el resumen completo del trimestre, con la próxima nómina y el próximo festivo.'],
+  ],
   '2.2.0': [
     ['payday', 'Nóminas', 'Los días de cobro de Getafe vienen marcados con un billete (también la paga extra), y puedes marcar otros en Otros › Nómina. El día que cobras sale un aviso al abrir la app.'],
     ['bell', 'Avisos', 'En ⋯ › Avisos: cobro de la nómina, si te pasas del 40 %, final del trimestre en riesgo, días que caducan y víspera de festivos. Llegan aunque la app esté cerrada; si no los tienes activos, arriba sale un aviso para activarlos.'],

@@ -45,29 +45,8 @@
 
     <main>
       <section class="card notify-banner" id="notify-banner" hidden></section>
-      <section class="card summary" aria-live="polite">
-        <p class="label">Disponibles este trimestre</p>
-        <div class="big-stat">
-          <span class="big-number" id="remaining">0</span>
-          <span class="big-label" id="remaining-label">días de teletrabajo</span>
-        </div>
-        <div class="progress" role="progressbar" aria-valuemin="0" id="progress">
-          <div class="progress-fill" id="progress-fill"></div>
-        </div>
-        <p class="progress-text" id="progress-text"></p>
-        <dl class="tiles">
-          <div><dt>Laborables</dt><dd id="s-working">0</dd></div>
-          <div><dt>Permitidos</dt><dd id="s-allowed">0</dd></div>
-          <div><dt>Teletrabajo</dt><dd id="s-tele">0</dd><span class="tile-sub" id="s-tele-sub">a hoy</span></div>
-        </dl>
-        <p class="pending-title">Días pendientes <span id="pend-year"></span></p>
-        <dl class="mini-stats pending">
-          <div><dt>Vacaciones</dt><dd id="p-vac">0</dd></div>
-          <div><dt>Vac. año ant.</dt><dd id="p-prev">0</dd></div>
-          <div><dt>Libre disp.</dt><dd id="p-off">0</dd></div>
-          <div><dt>No caducan</dt><dd id="p-nonexp">0</dd></div>
-        </dl>
-      </section>
+      <!-- Resumen del trimestre en modo tarjeta (como la de BingAPP); al pulsarla, el resumen grande -->
+      <button class="sum-card" id="sum-card" type="button" aria-label="Ver el resumen del trimestre"></button>
 
       <section class="card brushes" aria-label="Tipo de día a marcar">
         <p class="hint">Elige un tipo y toca los días. Vuelve a tocar un día para desmarcarlo.</p>
