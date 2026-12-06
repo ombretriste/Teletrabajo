@@ -1,7 +1,7 @@
 'use strict';
 
 // Versión de la app (se ve en la pantalla de inicio). Arreglos y ajustes: 1.0.x; novedades: 1.x.0.
-const APP_VERSION = '2.3.0';
+const APP_VERSION = '2.3.1';
 // Página de donaciones (Ko-fi). Mientras esté vacía, el botón «Invítame a un café» no se muestra.
 const DONATE_URL = 'https://ko-fi.com/omtapps';
 const STORAGE_KEY = 'teletrabajo:v1';
@@ -414,11 +414,6 @@ function openSummaryPop() {
   const parts = [['tele', 'Teletrabajo', 'tele'], ['vacation', 'Vacaciones', 'vacation'], ['off', 'Libre disp.', 'off'], ['medical', 'Médico y bajas', 'other'], ['other', 'Otros', 'hours']]
     .filter(([k]) => c[k]);
   const total = Math.max(1, s.working + c.vacation + c.off);
-  const today = todayKey();
-  const nextPay = payKeys().find((k) => k >= today);
-  const y = Number(today.slice(0, 4));
-  const nextHol = Object.keys({ ...holidaysFor(y), ...holidaysFor(y + 1) }).sort()
-    .find((k) => k > today && !isWeekend(new Date(Number(k.slice(0, 4)), Number(k.slice(5, 7)) - 1, Number(k.slice(8, 10)))));
   const row = (ic, color, label, sub, val) => `<div class="sp2-row"><span class="sp2-ic" style="background:${color}">${icon(ic, 18)}</span><span>${label}<small>${sub}</small></span><b>${val}</b></div>`;
   closeSheet();
   const back = document.createElement('div');
@@ -441,11 +436,6 @@ function openSummaryPop() {
         ${row('off', 'var(--off)', 'Libre disposición', 'caducan el 31 de diciembre', fmt(b.off))}
         ${row('nonexp', 'var(--nonexp)', 'No caducan', `${fmt(data.nonexp)} ganados · ${fmt(b.nonexpUsed)} usados`, fmt(b.nonexp))}
       </div></div>
-    ${nextPay || nextHol ? `<div class="sp2-sec"><p>Próximamente</p>
-      <div class="sp2-list">
-        ${nextPay ? row('payday', 'var(--pay)', PAY_NAME[payOf(nextPay)], longDate(nextPay), nextPay === today ? 'Hoy' : `${daysBetween(today, nextPay)} d`) : ''}
-        ${nextHol ? row('holiday', 'var(--holiday)', holidaysFor(Number(nextHol.slice(0, 4)))[nextHol], longDate(nextHol), `${daysBetween(today, nextHol)} d`) : ''}
-      </div></div>` : ''}
     <button class="done-btn" type="button">Cerrar</button>
   </div>`;
   document.body.append(back);
@@ -919,7 +909,7 @@ const HELP = [
     'La <b>tarjeta</b> de arriba muestra los días de teletrabajo que aún puedes coger en el trimestre sin pasar del 40 %. Si te pasas, se vuelve roja y dice cuántos días estás por encima.',
     'El <b>anillo</b> es la parte del cupo que ya has gastado, y arriba a la derecha sale el % de teletrabajo sobre los laborables transcurridos, hoy incluido (cambia cada día).',
     'Abajo, los <b>días pendientes</b> del año: vacaciones, vacaciones del año anterior (hasta el 30 de junio), libre disposición (caducan el 31 de diciembre) y días que no caducan.',
-    'Al <b>tocar la tarjeta</b> se abre el resumen completo: reparto de los días del trimestre, laborables, permitidos (el 40 % redondeado al medio día más cercano: 21,3 → 21,5; 21,2 → 21), pendientes y la próxima nómina y el próximo festivo.',
+    'Al <b>tocar la tarjeta</b> se abre el resumen completo: reparto de los días del trimestre, laborables, permitidos (el 40 % redondeado al medio día más cercano: 21,3 → 21,5; 21,2 → 21), y los pendientes del año.',
   ] },
   { icon: 'tele', title: 'Marcar días', items: [
     'Elige un <b>tipo de día</b> en los botones y toca los días del calendario. Para desmarcar un día, vuelve a tocarlo con el mismo tipo.',
@@ -1866,7 +1856,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 const SEEN_KEY = 'teletrabajo:seenVersion';
 const CHANGELOG = {
   '2.3.0': [
-    ['counter', 'Resumen en tarjeta', 'El resumen de arriba es ahora una tarjeta con los días disponibles, un anillo con el cupo gastado y los pendientes del año. Al tocarla se abre el resumen completo del trimestre, con la próxima nómina y el próximo festivo.'],
+    ['counter', 'Resumen en tarjeta', 'El resumen de arriba es ahora una tarjeta con los días disponibles, un anillo con el cupo gastado y los pendientes del año. Al tocarla se abre el resumen completo del trimestre.'],
   ],
   '2.2.0': [
     ['payday', 'Nóminas', 'Los días de cobro de Getafe vienen marcados con un billete (también la paga extra), y puedes marcar otros en Otros › Nómina. El día que cobras sale un aviso al abrir la app.'],
