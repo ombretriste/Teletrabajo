@@ -1,7 +1,7 @@
 'use strict';
 
 // Versión de la app (se ve en la pantalla de inicio). Arreglos y ajustes: 1.0.x; novedades: 1.x.0.
-const APP_VERSION = '2.1.0';
+const APP_VERSION = '2.2.0';
 // Página de donaciones (Ko-fi). Mientras esté vacía, el botón «Invítame a un café» no se muestra.
 const DONATE_URL = 'https://ko-fi.com/omtapps';
 const STORAGE_KEY = 'teletrabajo:v1';
@@ -31,6 +31,8 @@ const STATES = {
   medical: { label: 'Médico', name: 'médico', group: 'other' },
   sick: { label: 'Bajas', name: 'baja', group: 'other' },
   other: { label: 'Otros', name: 'otros', group: 'other' },
+  // Nómina: no es un tipo de día, es una marca que se suma al que tenga (se guarda aparte, en data.pays)
+  payday: { label: 'Nómina', name: 'nómina', group: 'other', marker: true },
   mix: { label: 'Medio día teletrabajo y medio día libre', name: 'medio día de teletrabajo y medio día libre', combo: true },
 };
 const NON_WORKING = ['off', 'vacation', 'vacprev', 'hours', 'nonexp', 'holiday'];
@@ -64,6 +66,8 @@ const ICONS = {
   allow: '<rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="M8.5 15h2M13.5 15h2"/>',
   sparkle: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>',
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.9.7c0 1.7-2.5 2.2-2.5 3.8"/><circle cx="12" cy="17" r=".6" fill="currentColor"/>',
+  bell: '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
+  payday: '<rect x="2.5" y="6.5" width="19" height="11" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6 9.5v5M18 9.5v5"/>',
   counter: '<circle cx="12" cy="12" r="8"/><path d="M12 4v8l5.5 3"/><path d="M8 20.5h8"/>',
   cloud: '<path d="M7 18a4.5 4.5 0 0 1-.5-9A6 6 0 0 1 18 9.5a4 4 0 0 1-.5 8.5z"/><path d="M12 11v5M9.5 13.5L12 11l2.5 2.5"/>',
   refresh: '<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>',
@@ -170,9 +174,17 @@ const PLANTS = {
     '2027-03-22': PLANT_FREE, '2027-03-23': PLANT_FREE, '2027-03-24': PLANT_FREE, '2027-03-29': PLANT_FREE,
     '2027-10-11': PLANT_FREE,
     '2027-12-07': PLANT_FREE, '2027-12-27': PLANT_FREE, '2027-12-28': PLANT_FREE, '2027-12-29': PLANT_FREE,
+    '2027-12-23': PLANT_FREE, '2027-12-24': PLANT_FREE,
     '2027-12-30': PLANT_FREE, '2027-12-31': PLANT_FREE,
+  }, pays: {
+    // Días de cobro (normal o paga extra). Dic. 2026: los indica el usuario; 2027: los del calendario
+    '2026-12-18': 'extra', '2026-12-23': 'normal',
+    '2027-01-28': 'normal', '2027-02-26': 'normal', '2027-03-25': 'normal', '2027-04-28': 'normal',
+    '2027-05-28': 'normal', '2027-06-25': 'normal', '2027-07-16': 'extra', '2027-07-28': 'normal',
+    '2027-08-27': 'normal', '2027-09-28': 'normal', '2027-10-28': 'normal', '2027-11-26': 'normal',
+    '2027-12-17': 'extra', '2027-12-23': 'normal',
   } },
-  sevilla: { name: 'Sevilla', days: {} },
+  sevilla: { name: 'Sevilla', days: {}, pays: {} },
 };
 let plant = 'getafe';
 try { const p = localStorage.getItem(PLANT_KEY); if (PLANTS[p]) plant = p; } catch (_) { /* sin almacenamiento */ }
@@ -207,7 +219,7 @@ function save(key, value) {
 function cleanDays(days) {
   const out = {};
   for (const [key, state] of Object.entries(days || {})) {
-    if (STATES[state]) out[key] = state;
+    if (STATES[state] && !STATES[state].marker) out[key] = state;
   }
   return out;
 }
@@ -225,7 +237,19 @@ function cleanAllowances(a) {
 const stored = load(STORAGE_KEY, {});
 // nonexp: días que no caducan ganados (se suman con el + del menú; se gastan al marcarlos)
 const cleanNonexp = (n) => (Number.isFinite(Number(n)) && Number(n) > 0 ? Number(n) : 0);
-let data = { days: cleanDays(stored.days), allowances: cleanAllowances(stored.allowances), nonexp: cleanNonexp(stored.nonexp) };
+// pays: nóminas marcadas a mano ('normal' | 'extra'), o 'off' para quitar una del calendario de planta
+function cleanPays(p) {
+  const out = {};
+  for (const [k, v] of Object.entries(p || {})) if (/^\d{4}-\d{2}-\d{2}$/.test(k) && ['normal', 'extra', 'off'].includes(v)) out[k] = v;
+  return out;
+}
+let data = { days: cleanDays(stored.days), allowances: cleanAllowances(stored.allowances), nonexp: cleanNonexp(stored.nonexp), pays: cleanPays(stored.pays) };
+// Nómina de un día: la marcada a mano o, si no, la del calendario de planta. null si no hay.
+function payOf(key) {
+  const v = data.pays[key] ?? PLANTS[plant].pays[key];
+  return v === 'normal' || v === 'extra' ? v : null;
+}
+const PAY_NAME = { normal: 'Nómina', extra: 'Paga extra' };
 const allowance = (year, kind) => data.allowances.years[year]?.[kind] ?? data.allowances[kind];
 let brush = 'tele';
 const now = new Date();
@@ -236,7 +260,9 @@ function cleanStamps(s) {
   const at = (v) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : 0);
   const days = {};
   for (const [k, v] of Object.entries(s?.days || {})) if (/^\d{4}-\d{2}-\d{2}$/.test(k) && at(v)) days[k] = at(v);
-  return { days, allowances: at(s?.allowances), nonexp: at(s?.nonexp) };
+  const pays = {};
+  for (const [k, v] of Object.entries(s?.pays || {})) if (/^\d{4}-\d{2}-\d{2}$/.test(k) && at(v)) pays[k] = at(v);
+  return { days, pays, allowances: at(s?.allowances), nonexp: at(s?.nonexp) };
 }
 let stamps = cleanStamps(stored.stamps);
 let snap = structuredClone(data);
@@ -247,6 +273,9 @@ function stampChanges() {
   const now = Date.now();
   for (const k of new Set([...Object.keys(data.days), ...Object.keys(snap.days)])) {
     if (data.days[k] !== snap.days[k]) stamps.days[k] = now;
+  }
+  for (const k of new Set([...Object.keys(data.pays), ...Object.keys(snap.pays)])) {
+    if (data.pays[k] !== snap.pays[k]) stamps.pays[k] = now;
   }
   if (JSON.stringify(data.allowances) !== JSON.stringify(snap.allowances)) stamps.allowances = now;
   if (data.nonexp !== snap.nonexp) stamps.nonexp = now;
@@ -262,6 +291,7 @@ function persist() {
   stampChanges();
   store();
   queueSync();
+  queueReminders();
 }
 
 function effectiveState(key) {
@@ -448,7 +478,12 @@ function renderMonths(year, quarter) {
           cell.classList.add(state);
           cell.insertAdjacentHTML('beforeend', `<span class="icon">${icon(state, 13)}</span>`);
         }
-        cell.setAttribute('aria-label', `${d} de ${MONTHS[m]}${state ? ': ' + STATES[state].name : ''}${holidays[key] ? ' (' + holidays[key] + ')' : ''}`);
+        const pay = payOf(key);
+        if (pay) {
+          cell.classList.add('payday', `pay-${pay}`);
+          cell.insertAdjacentHTML('beforeend', `<span class="pay-badge">${icon('payday', 11)}</span>`);
+        }
+        cell.setAttribute('aria-label', `${d} de ${MONTHS[m]}${state ? ': ' + STATES[state].name : ''}${holidays[key] ? ' (' + holidays[key] + ')' : ''}${pay ? ` · ${PAY_NAME[pay].toLowerCase()}` : ''}`);
       }
       grid.appendChild(cell);
     }
@@ -493,6 +528,18 @@ $('months').addEventListener('click', (e) => {
   const cell = e.target.closest('button.day');
   if (!cell || cell.disabled) return;
   const key = cell.dataset.key;
+  // Nómina: cada toque pasa de nada a nómina, a paga extra y otra vez a nada (sin cambiar el tipo de día)
+  if (brush === 'payday') {
+    const cur = payOf(key);
+    const next = !cur ? 'normal' : cur === 'normal' ? 'extra' : null;
+    if (next) data.pays[key] = next;
+    else if (PLANTS[plant].pays[key]) data.pays[key] = 'off';
+    else delete data.pays[key];
+    persist();
+    render();
+    if (next) toast(`${PAY_NAME[next]} el ${Number(key.slice(8))} de ${MONTHS[Number(key.slice(5, 7)) - 1]}`);
+    return;
+  }
   const cur = effectiveState(key);
   let next;
   if ((brush === 'half' && cur === 'halfoff') || (brush === 'halfoff' && cur === 'half')) next = 'mix';
@@ -601,6 +648,7 @@ const MENU = [
   { label: 'Días de vacaciones y libre', path: '/dias-por-ano', icon: 'allow', run: () => openAllowanceSheet() },
   { label: 'Días que no caducan', path: '/dias-no-caducan', icon: 'nonexp', run: () => openNonexpSheet() },
   { label: 'Cambiar calendario', path: '/calendario-planta', icon: 'today', run: () => openPlantSheet() },
+  { label: 'Avisos', path: '/avisos', icon: 'bell', run: () => openNotifySheet() },
   { label: 'Sincronización en la nube', path: '/sincronizacion', icon: 'cloud', run: () => openSyncSheet() },
   { label: 'Opciones de visualización', path: '/visualizacion', icon: 'palette', run: () => openDisplaySheet() },
   { label: 'Exportar calendario', path: '/exportar', icon: 'download', run: () => exportCalendar() },
@@ -649,7 +697,7 @@ function calendarText() {
     '# Up to 40% · calendario de teletrabajo',
     `# Exportado el ${new Date().toLocaleDateString('es-ES')}`,
     '# Formato: fecha (AAAA-MM-DD) y tipo, separados por un tabulador.',
-    `# Tipos: ${Object.values(STATES).map((s) => s.label).join(', ')}.`,
+    `# Tipos: ${Object.values(STATES).filter((s) => !s.marker).map((s) => s.label).join(', ')}.`,
     '# Los festivos nacionales se marcan solos y no hace falta incluirlos.',
     '',
     '# Días de vacaciones y libre disposición al año (por defecto y años concretos)',
@@ -657,6 +705,8 @@ function calendarText() {
     ...Object.entries(data.allowances.years).sort().map(([y, v]) => `DIAS\t${y}\tvacaciones=${v.vacation}\tlibre=${v.off}`),
     '# Días que no caducan ganados',
     `NOCADUCAN\t${data.nonexp}`,
+    '# Nóminas marcadas a mano (normal, extra u off para quitar una del calendario de planta)',
+    ...Object.entries(data.pays).sort().map(([k, v]) => `NOMINA\t${k}\t${v}`),
   ];
   let section = '';
   for (const key of keys) {
@@ -692,7 +742,7 @@ async function exportCalendar() {
 // Acepta la etiqueta («Medio día teletrabajo») o la clave interna («half»), sin distinguir mayúsculas ni tildes
 const normalize = (t) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase();
 const STATE_BY_NAME = {
-  ...Object.fromEntries(Object.entries(STATES).flatMap(([k, s]) => [[normalize(s.label), k], [k, k]])),
+  ...Object.fromEntries(Object.entries(STATES).filter(([, s]) => !s.marker).flatMap(([k, s]) => [[normalize(s.label), k], [k, k]])),
   libre: 'off', // copias anteriores a «Libre disposición»
 };
 
@@ -703,11 +753,14 @@ function parseCalendar(text) {
     return { days: cleanDays(obj.days), allowances: obj.allowances ? cleanAllowances(obj.allowances) : null, nonexp: obj.nonexp != null ? cleanNonexp(obj.nonexp) : null };
   }
   const days = {};
+  const pays = {};
   let allowances = null;
   let nonexp = null;
   for (const raw of text.split(/\r?\n/)) {
     const line = raw.trim();
     if (!line || line.startsWith('#')) continue;
+    const pm = line.match(/^NOMINA\s+(\d{4}-\d{2}-\d{2})\s+(normal|extra|off)/i);
+    if (pm) { pays[pm[1]] = pm[2].toLowerCase(); continue; }
     const n = line.match(/^NOCADUCAN\s+([\d.,]+)/i);
     if (n) { nonexp = cleanNonexp(n[1].replace(',', '.')); continue; }
     const a = line.match(/^DIAS\s+(defecto|\d{4})\s+vacaciones=([\d.,]+)\s+libre=([\d.,]+)/i);
@@ -722,18 +775,18 @@ function parseCalendar(text) {
     const state = m && STATE_BY_NAME[normalize(m[2])];
     if (state) days[m[1]] = state;
   }
-  return { days, allowances: allowances ? cleanAllowances(allowances) : null, nonexp };
+  return { days, pays, allowances: allowances ? cleanAllowances(allowances) : null, nonexp };
 }
 
 $('import-input').addEventListener('change', async (e) => {
   const file = e.target.files[0];
   if (!file) return;
   try {
-    const { days, allowances, nonexp } = parseCalendar(await file.text());
+    const { days, pays, allowances, nonexp } = parseCalendar(await file.text());
     const count = Object.keys(days).length;
     if (!count) throw new Error('vacío');
     if (!confirm(`Se importarán ${count} días y se sustituirá el calendario actual de este dispositivo. ¿Continuar?`)) return;
-    data = { days, allowances: allowances ?? data.allowances, nonexp: nonexp ?? data.nonexp };
+    data = { days, pays: pays ?? data.pays, allowances: allowances ?? data.allowances, nonexp: nonexp ?? data.nonexp };
     persist();
     render();
     toast(`Calendario importado (${count} días)`);
@@ -791,6 +844,7 @@ function openPlantSheet() {
       try { localStorage.setItem(PLANT_KEY, plant); } catch (_) { /* sin almacenamiento */ }
       renderPlant();
       render();
+      queueReminders();
       draw();
     }));
     back.querySelector('.done-btn').addEventListener('click', closeSheet);
@@ -823,6 +877,14 @@ const HELP = [
     '<b>Libre disposición</b>, <b>vacaciones</b> (también las del año anterior), <b>días con horas</b>, <b>días que no caducan</b> y <b>festivos</b> no cuentan como laborables: bajan los días permitidos.',
     '<b>Medio día libre</b> cuenta medio día laborable y gasta medio día de libre disposición.',
     '<b>Médico</b>, <b>Bajas</b> y <b>Otros</b> cuentan como laborables, pero sin teletrabajo.',
+  ] },
+  { icon: 'payday', title: 'Nóminas', items: [
+    'Los días de cobro de tu planta ya vienen marcados con un billete. Para marcar otro, elige <b>Otros › Nómina</b> y toca el día: un toque, nómina; otro, paga extra; otro, nada. No cambia el tipo de día (puedes cobrar un día de teletrabajo).',
+    'El día que cobras, al abrir la app sale un aviso con la fecha de la siguiente.',
+  ] },
+  { icon: 'bell', title: 'Avisos', items: [
+    'En <b>⋯ › Avisos</b> se activan las notificaciones de este dispositivo (en iPhone, con la app añadida a la pantalla de inicio). Llegan aunque la app esté cerrada, por la mañana.',
+    'Avisa del <b>cobro de la nómina</b>, si en algún trimestre estás <b>por encima del 40 %</b>, dos semanas y cinco días antes del <b>final del trimestre</b> si vas por encima del 40 %, de los <b>días que caducan</b> sin gastar y la víspera de los <b>festivos</b>. Cada aviso se puede quitar.',
   ] },
   { icon: 'allow', title: 'Vacaciones, libre y días que no caducan', items: [
     'En <b>⋯ › Días de vacaciones y libre</b> se cambian los días de cada año (por defecto 21 de vacaciones y 4 de libre disposición), también solo para años concretos.',
@@ -1171,36 +1233,42 @@ const syncErrorText = (err) => ({
 }[err.message || err.name] || 'No se pudo conectar con la nube. Se reintentará.');
 
 // Lo que se sube: el calendario y las horas de cada cambio
-const cloudPayload = () => ({ days: data.days, allowances: data.allowances, nonexp: data.nonexp, stamps });
-const cleanCloud = (c) => ({ days: cleanDays(c?.days), allowances: cleanAllowances(c?.allowances), nonexp: cleanNonexp(c?.nonexp), stamps: cleanStamps(c?.stamps) });
+const cloudPayload = () => ({ days: data.days, pays: data.pays, allowances: data.allowances, nonexp: data.nonexp, stamps });
+const cleanCloud = (c) => ({ days: cleanDays(c?.days), pays: cleanPays(c?.pays), allowances: cleanAllowances(c?.allowances), nonexp: cleanNonexp(c?.nonexp), stamps: cleanStamps(c?.stamps) });
 
 // Fusión: de cada día, la versión con la hora más reciente (un día sin marcar también cuenta).
 // Empate (p. ej. datos de antes de la sincronización): manda la nube, salvo que allí no esté ese día.
-function mergeCalendars(a, b) {
-  const days = {};
+function mergeMap(a, b, f) {
+  const out = {};
   const at = {};
-  const keys = new Set([...Object.keys(a.days), ...Object.keys(a.stamps.days), ...Object.keys(b.days), ...Object.keys(b.stamps.days)]);
+  const keys = new Set([...Object.keys(a[f]), ...Object.keys(a.stamps[f]), ...Object.keys(b[f]), ...Object.keys(b.stamps[f])]);
   const old = Date.now() - TOMBSTONE_MS;
   for (const k of keys) {
-    const ta = a.stamps.days[k] || 0;
-    const tb = b.stamps.days[k] || 0;
-    const src = ta > tb || (ta === tb && !(k in b.days)) ? a : b;
+    const ta = a.stamps[f][k] || 0;
+    const tb = b.stamps[f][k] || 0;
+    const src = ta > tb || (ta === tb && !(k in b[f])) ? a : b;
     const t = Math.max(ta, tb);
-    if (src.days[k]) days[k] = src.days[k];
-    if (t && (src.days[k] || t > old)) at[k] = t;
+    if (src[f][k]) out[k] = src[f][k];
+    if (t && (src[f][k] || t > old)) at[k] = t;
   }
+  return [out, at];
+}
+function mergeCalendars(a, b) {
+  const [days, daysAt] = mergeMap(a, b, 'days');
+  const [pays, paysAt] = mergeMap(a, b, 'pays'); // nóminas marcadas a mano, igual que los días
   const pick = (f) => (a.stamps[f] > b.stamps[f] ? a : b);
   return {
     days,
+    pays,
     allowances: pick('allowances').allowances,
     nonexp: pick('nonexp').nonexp,
-    stamps: { days: at, allowances: Math.max(a.stamps.allowances, b.stamps.allowances), nonexp: Math.max(a.stamps.nonexp, b.stamps.nonexp) },
+    stamps: { days: daysAt, pays: paysAt, allowances: Math.max(a.stamps.allowances, b.stamps.allowances), nonexp: Math.max(a.stamps.nonexp, b.stamps.nonexp) },
   };
 }
 // Forma comparable (sin orden) de lo que se sincroniza
 const sorted = (o) => Object.entries(o).sort(([p], [q]) => (p < q ? -1 : 1));
 const syncSig = (x) => JSON.stringify([
-  sorted(x.days), sorted(x.stamps.days), x.allowances.vacation, x.allowances.off, sorted(x.allowances.years),
+  sorted(x.days), sorted(x.stamps.days), sorted(x.pays), sorted(x.stamps.pays), x.allowances.vacation, x.allowances.off, sorted(x.allowances.years),
   x.nonexp, x.stamps.allowances, x.stamps.nonexp,
 ]);
 
@@ -1224,11 +1292,12 @@ async function syncNow({ interactive = false } = {}) {
       const merged = cloud ? mergeCalendars(mine, cloud) : mine;
       // Lo nuevo de la nube se aplica aquí (sin marcarlo como cambio local)
       if (syncSig(merged) !== syncSig(mine)) {
-        data = { days: merged.days, allowances: merged.allowances, nonexp: merged.nonexp };
+        data = { days: merged.days, pays: merged.pays, allowances: merged.allowances, nonexp: merged.nonexp };
         stamps = merged.stamps;
         resetSnap();
         store();
         render();
+        queueReminders();
       }
       // Y lo nuevo de aquí se sube
       if (cloud && syncSig(merged) === syncSig(cloud)) break;
@@ -1366,10 +1435,348 @@ const checkDay = () => { if (todayKey() !== shownDay) { shownDay = todayKey(); r
 setInterval(checkDay, 60 * 1000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkDay(); });
 
+// ---------- Nómina: aviso emergente al abrir la app ----------
+// El día de cobro (o hasta 3 días después, si no se abrió la app) sale una vez por nómina y dispositivo.
+const PAY_SEEN_KEY = 'teletrabajo:paySeen';
+const addDays = (key, n) => {
+  const d = new Date(Number(key.slice(0, 4)), Number(key.slice(5, 7)) - 1, Number(key.slice(8, 10)) + n);
+  return dateKey(d.getFullYear(), d.getMonth(), d.getDate());
+};
+const longDate = (key) => `${Number(key.slice(8, 10))} de ${MONTHS[Number(key.slice(5, 7)) - 1]}`;
+const daysBetween = (a, b) => Math.round((new Date(b) - new Date(a)) / 864e5);
+// Todas las nóminas conocidas (planta + marcadas a mano), ordenadas
+function payKeys() {
+  return [...new Set([...Object.keys(PLANTS[plant].pays), ...Object.keys(data.pays)])].filter((k) => payOf(k)).sort();
+}
+function maybeShowPayPopup(next = () => {}) {
+  const today = todayKey();
+  const recent = payKeys().filter((k) => k <= today && k >= addDays(today, -3)).pop();
+  if (!recent || load(PAY_SEEN_KEY, null) === recent) return next();
+  save(PAY_SEEN_KEY, recent);
+  track('/nomina-cobrada');
+  const pay = payOf(recent);
+  const upcoming = payKeys().find((k) => k > today);
+  const isToday = recent === today;
+  const back = document.createElement('div');
+  back.className = 'sheet-backdrop blur center';
+  back.innerHTML = `
+    <div class="sheet pay-pop" role="dialog" aria-modal="true" aria-label="${PAY_NAME[pay]} cobrada">
+      <div class="pp-hero"><span class="pp-emoji">💸</span><span class="pp-tag">${pay === 'extra' ? 'Paga extra' : 'Nómina'}</span></div>
+      <h2>${isToday ? `¡Hoy cobras ${pay === 'extra' ? 'la paga extra' : 'la nómina'}!` : `Ya has cobrado ${pay === 'extra' ? 'la paga extra' : 'la nómina'}`}</h2>
+      <div class="pp-facts">
+        <p>${icon('payday', 18)}<span>${isToday ? 'Ya debería estar en tu cuenta.' : `Se cobró el ${longDate(recent)}.`}</span></p>
+        ${upcoming ? `<p>${icon('today', 18)}<span>Próxima: ${PAY_NAME[payOf(upcoming)].toLowerCase()} el ${longDate(upcoming)} (en ${daysBetween(today, upcoming)} días).</span></p>` : ''}
+      </div>
+      <button class="done-btn" type="button">¡Genial!</button>
+    </div>`;
+  document.body.append(back);
+  const close = () => { closeSheet(); next(); };
+  back.addEventListener('click', (e) => { if (e.target === back) close(); });
+  back.querySelector('.done-btn').addEventListener('click', close);
+}
+
+// ---------- Avisos (notificaciones, menú ⋯) ----------
+// Como en DocCTRL: la app calcula la lista de avisos y la guarda en IndexedDB («teletrabajo» → «meta»);
+// al servidor (api/push) solo le sube los días en que toca avisar. Ese día, a las 7:00 UTC (8 o 9 en
+// España), el cron de Vercel manda un push vacío y el service worker enseña los avisos de la lista.
+// Se activan en cada dispositivo (no se sincronizan); en iPhone hace falta la app en la pantalla de inicio.
+const NOTIFY_KEY = 'teletrabajo:notify';
+const PUSH_HOUR_UTC = 7;
+const NOTIFY_TYPES = {
+  pay: ['Cobro de la nómina', 'El día que se cobra la nómina o la paga extra.'],
+  over: ['Por encima del 40 %', 'Si en algún trimestre marcas más teletrabajo del permitido.'],
+  risk: ['Final del trimestre', 'Dos semanas y cinco días antes de que acabe, si vas por encima del 40 %.'],
+  expire: ['Días que caducan', 'Vacaciones del año anterior (30 de junio) y libre disposición (31 de diciembre) sin gastar.'],
+  tomorrow: ['Festivos de mañana', 'La víspera de un festivo o de un día libre de la planta.'],
+};
+let notify = { on: false, types: Object.fromEntries(Object.keys(NOTIFY_TYPES).map((k) => [k, true])), ...load(NOTIFY_KEY, {}) };
+const saveNotify = () => save(NOTIFY_KEY, notify);
+
+function reminderList() {
+  const out = [];
+  const today = todayKey();
+  const until = addDays(today, 400);
+  const add = (k, d, t, b) => { if (d >= today && d <= until) out.push({ k, d, t, b }); };
+  const on = (t) => notify.types[t] !== false;
+  const keys = payKeys();
+  if (on('pay')) {
+    keys.forEach((k, i) => {
+      const pay = payOf(k);
+      const nxt = keys[i + 1];
+      add(`pay:${k}:${pay}`, k, pay === 'extra' ? '💸 Hoy cobras la paga extra' : '💸 Hoy cobras la nómina',
+        `Ya debería estar en tu cuenta.${nxt ? ` La siguiente: ${PAY_NAME[payOf(nxt)].toLowerCase()} el ${longDate(nxt)}.` : ''}`);
+    });
+  }
+  // Trimestres: el actual y los tres siguientes
+  const now = new Date();
+  for (let i = 0; i < 4; i++) {
+    const qi = Math.floor(now.getMonth() / 3) + i;
+    const y = now.getFullYear() + Math.floor(qi / 4);
+    const q = qi % 4;
+    const s = quarterStats(y, q);
+    const name = `Q${q + 1} ${y}`;
+    if (on('over') && s.remaining < 0) {
+      add(`over:${y}-${q}:${s.tele}:${s.allowed}`, today, '⚠️ Por encima del 40 %',
+        `En ${name} tienes ${fmt(s.tele)} días de teletrabajo y el máximo es ${fmt(s.allowed)}: te sobran ${fmt(-s.remaining)}.`);
+    }
+    if (on('risk') && i === 0 && s.remaining >= 0) {
+      const upTo = quarterStats(y, q, now);
+      const pct = upTo.working ? (upTo.tele / upTo.working) * 100 : 0;
+      if (pct > RATIO * 100) {
+        const end = dateKey(y, q * 3 + 2, new Date(y, q * 3 + 3, 0).getDate());
+        for (const n of [14, 5]) {
+          add(`risk:${y}-${q}:${n}`, addDays(end, -n), '🕒 Se acaba el trimestre',
+            `Quedan ${n} días de ${name} y vas al ${Math.round(pct)} % de teletrabajo (máximo 40 %). Te quedan ${fmt(s.remaining)} días disponibles: cuida no pasarte.`);
+        }
+      }
+    }
+  }
+  // Días que caducan
+  if (on('expire')) {
+    const y = now.getFullYear();
+    const b = balances(y);
+    if (b.prev > 0) {
+      for (const d of [`${y}-06-01`, `${y}-06-20`]) {
+        add(`exp:prev:${d}:${b.prev}`, d, '🏖️ Vacaciones del año anterior', `Te quedan ${fmt(b.prev)} días de ${y - 1} y caducan el 30 de junio.`);
+      }
+    }
+    if (b.off > 0) {
+      for (const d of [`${y}-12-01`, `${y}-12-15`]) {
+        add(`exp:off:${d}:${b.off}`, d, '📅 Días de libre disposición', `Te quedan ${fmt(b.off)} días de libre disposición y caducan el 31 de diciembre.`);
+      }
+    }
+  }
+  // La víspera (último laborable antes) de un festivo o día libre de planta entre semana
+  if (on('tomorrow')) {
+    for (let d = today; d <= addDays(today, 120); d = addDays(d, 1)) {
+      const date = new Date(d);
+      const name = holidaysFor(date.getFullYear())[d];
+      if (!name || isWeekend(new Date(Number(d.slice(0, 4)), Number(d.slice(5, 7)) - 1, Number(d.slice(8, 10))))) continue;
+      // Solo el primero de varios seguidos
+      let prev = addDays(d, -1);
+      const isFree = (k) => { const dt = new Date(Number(k.slice(0, 4)), Number(k.slice(5, 7)) - 1, Number(k.slice(8, 10))); return isWeekend(dt) || !!holidaysFor(dt.getFullYear())[k]; };
+      while (isWeekend(new Date(Number(prev.slice(0, 4)), Number(prev.slice(5, 7)) - 1, Number(prev.slice(8, 10))))) prev = addDays(prev, -1);
+      if (holidaysFor(Number(prev.slice(0, 4)))[prev]) continue;
+      let last = d;
+      while (isFree(addDays(last, 1))) last = addDays(last, 1);
+      const gap = daysBetween(prev, d);
+      const free = daysBetween(d, last) + 1;
+      add(`eve:${d}`, prev, gap === 1 ? '🎉 Mañana no se trabaja' : `🎉 El ${['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'][new Date(Number(d.slice(0, 4)), Number(d.slice(5, 7)) - 1, Number(d.slice(8, 10))).getDay()]} no se trabaja`,
+        `${name}${free > 1 ? `: ${free} días seguidos sin trabajar, hasta el ${longDate(last)}` : ''}.`);
+    }
+  }
+  return out.sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : 0)).slice(0, 600);
+}
+
+// IndexedDB compartida con el service worker
+function openDB() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open('teletrabajo', 1);
+    req.onupgradeneeded = () => { if (!req.result.objectStoreNames.contains('meta')) req.result.createObjectStore('meta'); };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+async function idb(mode, fn) {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('meta', mode);
+    const req = fn(tx.objectStore('meta'));
+    tx.oncomplete = () => resolve(req && req.result);
+    tx.onerror = () => reject(tx.error);
+  });
+}
+const kvGet = (k) => idb('readonly', (st) => st.get(k));
+const kvSet = (k, v) => idb('readwrite', (st) => st.put(v, k));
+
+let meta = {}; // { device, subscribed }
+const canNotify = () => 'Notification' in window && 'serviceWorker' in navigator;
+const canPush = () => canNotify() && 'PushManager' in window;
+let serverOK = null;
+
+async function pushApi(body) {
+  const res = await fetch('api/push', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const out = await res.json().catch(() => ({}));
+  if (!res.ok) throw Object.assign(new Error(out.error || `http ${res.status}`), { status: res.status });
+  return out;
+}
+async function checkServer() {
+  try {
+    const res = await fetch('api/push', { cache: 'no-store' });
+    serverOK = res.ok && (await res.json()).configured === true;
+  } catch (_) {
+    serverOK = false;
+  }
+  return serverOK;
+}
+const randomHex = (n) => [...crypto.getRandomValues(new Uint8Array(n))].map((b) => b.toString(16).padStart(2, '0')).join('');
+const unb64u = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), (c) => c.charCodeAt(0));
+async function saveMeta(patch) {
+  meta = { ...meta, ...patch };
+  await kvSet('meta', meta).catch(() => {});
+}
+
+// Guarda la lista para el service worker y sube los días de aviso al servidor
+async function storeReminders() {
+  const list = reminderList();
+  await kvSet('reminders', list).catch(() => {});
+  if (!meta.subscribed || !notify.on) return;
+  const today = todayKey();
+  const shown = new Set((await kvGet('shown').catch(() => null)) || []);
+  const times = [...new Set(list.filter((r) => r.d > today || !shown.has(r.k)).map((r) => r.d))].map((d) => {
+    const [y, m, dd] = d.split('-').map(Number);
+    return Math.max(Date.UTC(y, m - 1, dd, PUSH_HOUR_UTC), Date.now() + 60e3); // los de hoy, en el próximo envío
+  });
+  try { await pushApi({ action: 'schedule', device: meta.device, times }); } catch (err) {
+    if (err.status === 404) await saveMeta({ subscribed: false }); // el servidor olvidó el dispositivo
+  }
+}
+let reminderTimer;
+function queueReminders() {
+  clearTimeout(reminderTimer);
+  reminderTimer = setTimeout(() => storeReminders(), 1200);
+}
+
+async function subscribePush() {
+  if (!canPush() || !(await checkServer())) { await saveMeta({ subscribed: false }); return false; }
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) {
+      const { publicKey } = await pushApi({ action: 'key' });
+      sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: unb64u(publicKey) });
+    }
+    const device = meta.device || randomHex(16);
+    await pushApi({ action: 'subscribe', device, sub: sub.toJSON() });
+    await saveMeta({ device, subscribed: true });
+    await storeReminders();
+    return true;
+  } catch (err) {
+    console.warn(err);
+    await saveMeta({ subscribed: false });
+    return false;
+  }
+}
+
+async function enableNotifications() {
+  if (!canNotify()) {
+    alert(isIOS && !isStandalone()
+      ? 'En el iPhone y el iPad los avisos solo funcionan con la app añadida a la pantalla de inicio. Añádela desde Safari (Compartir → Añadir a pantalla de inicio), ábrela desde su icono y actívalos ahí.'
+      : 'Este navegador no permite notificaciones.');
+    return false;
+  }
+  const perm = await Notification.requestPermission();
+  if (perm !== 'granted') {
+    alert('Sin permiso no se pueden mostrar avisos. Puedes darlo en los ajustes del móvil o del navegador (Notificaciones → Up to 40%).');
+    return false;
+  }
+  notify.on = true;
+  saveNotify();
+  const pushed = await subscribePush();
+  (await navigator.serviceWorker.ready).showNotification('Avisos activados ✅', {
+    body: pushed ? 'Te avisaré del cobro de la nómina, si te pasas del 40 % y antes de que acabe el trimestre.' : 'El servidor de avisos no está disponible todavía.',
+    icon: 'icons/icon-192.png',
+    tag: 'u40-test',
+  });
+  return true;
+}
+
+async function disableNotifications() {
+  notify.on = false;
+  saveNotify();
+  if (meta.device) pushApi({ action: 'unsubscribe', device: meta.device }).catch(() => {});
+  await saveMeta({ subscribed: false });
+}
+
+async function sendTest() {
+  if (meta.subscribed) {
+    try {
+      await pushApi({ action: 'test', device: meta.device });
+      toast('Aviso enviado: llega en unos segundos');
+      return;
+    } catch (_) {
+      toast('El servidor no ha podido enviarlo');
+    }
+  }
+  (await navigator.serviceWorker.ready).showNotification('Up to 40%', { body: 'Así se verán los avisos.', icon: 'icons/icon-192.png', tag: 'u40-test' });
+}
+
+function openNotifySheet() {
+  closeSheet();
+  const back = document.createElement('div');
+  back.className = 'sheet-backdrop';
+  document.body.append(back);
+  back.addEventListener('click', (e) => { if (e.target === back) closeSheet(); });
+  const draw = () => {
+    const perm = canNotify() ? Notification.permission : 'unsupported';
+    const active = notify.on && perm === 'granted';
+    let st;
+    if (perm === 'unsupported') {
+      st = ['bad', 'Este navegador no puede mostrar avisos', isIOS && !isStandalone()
+        ? 'En iPhone/iPad: añade Up to 40% a la pantalla de inicio desde Safari y ábrela desde su icono.' : 'Prueba con Chrome o Safari actualizados.'];
+    } else if (perm === 'denied') {
+      st = ['bad', 'Avisos bloqueados', 'Permite las notificaciones de Up to 40% en los ajustes del móvil o del navegador.'];
+    } else if (!active) {
+      st = ['', 'Avisos desactivados', 'Actívalos y te avisaré aunque la app esté cerrada.'];
+    } else if (meta.subscribed) {
+      st = ['ok', 'Avisos activados', 'Llegan aunque la app esté cerrada, por la mañana del día que toca (hacia las 8 o las 9).'];
+    } else {
+      st = ['bad', 'Avisos sin servidor', serverOK === false ? 'El servidor de avisos no está disponible (falta conectar la base de datos en Vercel).' : 'Comprobando el servidor de avisos…'];
+    }
+    const next = reminderList().slice(0, 5);
+    back.innerHTML = `
+      <div class="sheet notify-sheet" role="dialog" aria-modal="true" aria-label="Avisos">
+        <h2 class="sheet-title">Avisos</h2>
+        <div class="sync-status ${st[0]}">${icon('bell', 22)}<span><b>${st[1]}</b><small>${st[2]}</small></span></div>
+        <div class="row-btns">
+          ${active
+            ? `<button type="button" class="ghost-btn" data-test>${icon('bell', 17)} Probar aviso</button><button type="button" class="ghost-btn danger" data-off>Desactivar</button>`
+            : perm === 'default' || perm === 'granted' ? `<button type="button" class="done-btn" data-on>${icon('bell', 18)} Activar avisos</button>` : ''}
+        </div>
+        <p class="opt-label">Qué avisar</p>
+        <div class="notify-types">${Object.entries(NOTIFY_TYPES).map(([k, [t, d]]) => `
+          <label class="notify-type"><span><b>${t}</b><small>${d}</small></span><input type="checkbox" data-type="${k}" ${notify.types[k] !== false ? 'checked' : ''}></label>`).join('')}
+        </div>
+        <p class="opt-label">Próximos avisos</p>
+        ${next.length ? `<ul class="next-list">${next.map((r) => `<li><span>${Number(r.d.slice(8))}/${Number(r.d.slice(5, 7))}</span><span><b>${esc(r.t)}</b><small>${esc(r.b)}</small></span></li>`).join('')}</ul>`
+          : '<p class="muted small">No hay avisos próximos.</p>'}
+        <div class="body-actions"><button class="done-btn" type="button" data-close>Listo</button></div>
+      </div>`;
+  };
+  draw();
+  if (serverOK === null) checkServer().then(draw);
+  back.addEventListener('click', async (e) => {
+    if (e.target.closest('[data-close]')) return closeSheet();
+    if (e.target.closest('[data-on]')) { await enableNotifications(); draw(); }
+    if (e.target.closest('[data-off]')) { await disableNotifications(); draw(); }
+    if (e.target.closest('[data-test]')) sendTest();
+  });
+  back.addEventListener('change', (e) => {
+    const t = e.target.closest('[data-type]');
+    if (!t) return;
+    notify.types[t.dataset.type] = t.checked;
+    saveNotify();
+    queueReminders();
+    draw();
+  });
+}
+
+// Al abrir: lee el estado compartido con el service worker, renueva la suscripción y la lista de avisos
+(async () => {
+  try { meta = (await kvGet('meta')) || {}; } catch (_) { meta = {}; }
+  if (notify.on && canPush() && Notification.permission === 'granted' && !meta.subscribed) await subscribePush();
+  else storeReminders();
+})();
+
 // ---------- Aviso de novedades (al abrir la app tras una actualización) ----------
 // Sale en cada apertura hasta que se marca «No volver a mostrar»; la siguiente versión vuelve a avisar.
 const SEEN_KEY = 'teletrabajo:seenVersion';
 const CHANGELOG = {
+  '2.2.0': [
+    ['payday', 'Nóminas', 'Los días de cobro de Getafe vienen marcados con un billete (también la paga extra), y puedes marcar otros en Otros › Nómina. El día que cobras sale un aviso al abrir la app.'],
+    ['bell', 'Avisos', 'En ⋯ › Avisos: cobro de la nómina, si te pasas del 40 %, final del trimestre en riesgo, días que caducan y víspera de festivos. Llegan aunque la app esté cerrada.'],
+    ['holiday', 'Getafe 2027 revisado', 'Añadidos los días libres del 23 y 24 de diciembre.'],
+  ],
   '2.1.0': [
     ['holiday', 'Calendario de planta', 'En ⋯ › Cambiar calendario eliges Getafe o Sevilla. Los festivos locales y los días libres de la planta se marcan solos como festivos (Getafe 2027 ya está incluido). El nombre sale arriba, junto al título.'],
   ],
@@ -1440,7 +1847,7 @@ function enterApp() {
   setTimeout(() => {
     $('splash').remove();
     body.classList.remove('booting', 'entering');
-    maybeShowUpdates(maybeShowInstallHint);
+    maybeShowUpdates(() => maybeShowPayPopup(maybeShowInstallHint));
   }, SPLASH_OUT_MS);
 }
 setTimeout(enterApp, SPLASH_HOLD_MS);

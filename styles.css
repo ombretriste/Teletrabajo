@@ -1103,3 +1103,46 @@ main > :not(.brushes) {
 /* Nombre del calendario de planta, a la derecha del título */
 .plant-name { flex: none; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); font-size: 12px; font-weight: 500; letter-spacing: .02em; white-space: nowrap; }
 :root[data-ui="apple"] .plant-name { border: 0; background: var(--surface); color: var(--accent); font-size: 13px; font-weight: 600; letter-spacing: 0; }
+
+/* ---------- Nómina ---------- */
+:root { --pay: #d4a72c; --pay-bg: rgba(212, 167, 44, .22); }
+:root[data-theme="light"] { --pay: #a2781a; --pay-bg: rgba(162, 120, 26, .16); }
+:root[data-ui="apple"] { --pay: #ffcc66; }
+:root[data-ui="apple"][data-theme="light"] { --pay: #a2845e; }
+.brush.payday, .menu-item.payday { --c: var(--pay); }
+.group-menu .menu-item.payday svg { color: var(--pay); }
+.wn-list .payday .wn-icon { --c: var(--pay); }
+.wn-list .bell .wn-icon { --c: var(--accent); }
+/* Día de cobro: anillo del color de la nómina y un billete arriba a la izquierda (se suma al tipo de día) */
+.day.payday { box-shadow: inset 0 0 0 2px var(--pay); }
+.day.payday.today { box-shadow: inset 0 0 0 2px var(--pay), 0 0 0 2px var(--accent); }
+.pay-badge { position: absolute; top: 1px; left: 2px; display: grid; color: var(--pay); }
+.day.pay-extra .pay-badge { color: #fff; background: var(--pay); border-radius: 4px; padding: 0 1px; }
+
+/* Aviso emergente de la nómina (como el resumen de BingAPP) */
+.pay-pop { max-width: 380px; padding: 0 0 16px !important; overflow: hidden; border-radius: 22px; border-bottom: 1px solid var(--line); gap: 10px; animation: pop-in .22s ease; }
+.pp-hero { position: relative; display: flex; align-items: flex-end; justify-content: flex-end; height: 96px; padding: 0 18px 12px; background: linear-gradient(135deg, #34c759, #30b0a0 55%, #d4a72c); color: #fff; }
+.pp-emoji { position: absolute; left: 18px; bottom: -30px; display: grid; place-items: center; width: 68px; height: 68px; border-radius: 20px; background: var(--surface-solid); font-size: 38px; box-shadow: 0 6px 16px rgba(0, 0, 0, .2); }
+.pp-tag { font-family: ui-rounded, "SF Pro Rounded", -apple-system, sans-serif; font-size: 20px; font-weight: 700; }
+.pay-pop h2 { margin: 0; padding: 32px 18px 0; font-size: 23px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.2; }
+.pp-facts { display: grid; gap: 9px; padding: 2px 18px; }
+.pp-facts p { margin: 0; display: flex; align-items: flex-start; gap: 10px; font-size: 15px; line-height: 1.35; }
+.pp-facts svg { flex: none; color: var(--pay); margin-top: 1px; }
+.pay-pop .done-btn { margin: 6px 18px 0; }
+
+/* ---------- Avisos ---------- */
+.notify-sheet { max-height: 88dvh; overflow-y: auto; }
+.notify-sheet > * { flex-shrink: 0; }
+.sync-status:not(.ok):not(.bad) { color: var(--muted); }
+.notify-types { display: grid; gap: 0; border-radius: 14px; background: var(--surface-2); overflow: hidden; }
+.notify-type { display: flex; align-items: center; gap: 12px; padding: 10px 14px; }
+.notify-type + .notify-type { border-top: .5px solid var(--line); }
+.notify-type span { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.notify-type b { font-size: 15px; font-weight: 500; }
+.notify-type small { color: var(--muted); font-size: 12px; line-height: 1.35; }
+.notify-type input { width: 22px; height: 22px; accent-color: var(--accent); flex: none; }
+.next-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.next-list li { display: flex; gap: 12px; font-size: 14px; }
+.next-list li > span:first-child { flex: none; width: 44px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.next-list li > span:last-child { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.next-list small { color: var(--muted); font-size: 12px; line-height: 1.35; }
