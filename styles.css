@@ -1054,7 +1054,7 @@ main > :not(.brushes) {
 :root[data-ui="apple"] .tiles dt, :root[data-ui="apple"] .mini-stats dt { text-transform: none !important; letter-spacing: 0 !important; font-size: 12px !important; }
 :root[data-ui="apple"] .tiles dd { font-family: ui-rounded, "SF Pro Rounded", -apple-system, sans-serif; font-weight: 600 !important; font-size: 24px !important; }
 :root[data-ui="apple"] .mini-stats dd { font-family: ui-rounded, -apple-system, sans-serif; font-weight: 600; }
-:root[data-ui="apple"] .mini-stats, :root[data-ui="apple"] .pending-title { border-top: .5px solid var(--line) !important; }
+:root[data-ui="apple"] .pending-title { border-top: .5px solid var(--line) !important; }
 :root[data-ui="apple"] .brushes { background: color-mix(in srgb, var(--surface) 88%, transparent) !important; -webkit-backdrop-filter: saturate(180%) blur(20px) !important; backdrop-filter: saturate(180%) blur(20px) !important; }
 :root[data-ui="apple"] .brush { border: 0 !important; background: var(--surface-2) !important; border-radius: 10px; justify-content: flex-start; padding: 6px 8px; }
 :root[data-ui="apple"] .brush-icon { width: 26px; height: 26px; border-radius: 7px; background: var(--c); color: #fff !important; }
