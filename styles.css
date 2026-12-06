@@ -1146,3 +1146,14 @@ main > :not(.brushes) {
 .next-list li > span:first-child { flex: none; width: 44px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .next-list li > span:last-child { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .next-list small { color: var(--muted); font-size: 12px; line-height: 1.35; }
+
+/* Aviso de notificaciones desactivadas (arriba del todo) */
+.notify-banner { display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; }
+.notify-banner[hidden] { display: none; }
+.nb-icon { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 9px; background: #ff9f0a; color: #fff; }
+.nb-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.nb-text b { font-size: 15px; font-weight: 600; }
+.nb-text small { color: var(--muted); font-size: 12.5px; line-height: 1.35; }
+.nb-actions { flex: none; display: flex; flex-direction: column; align-items: stretch; gap: 4px; }
+.nb-actions .done-btn { padding: 7px 14px; font-size: 14px; }
+.nb-actions .text-btn { border: 0; background: transparent; padding: 4px; font-size: 13px; color: var(--muted); }

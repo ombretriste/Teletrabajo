@@ -1747,8 +1747,8 @@ function openNotifySheet() {
   if (serverOK === null) checkServer().then(draw);
   back.addEventListener('click', async (e) => {
     if (e.target.closest('[data-close]')) return closeSheet();
-    if (e.target.closest('[data-on]')) { await enableNotifications(); draw(); }
-    if (e.target.closest('[data-off]')) { await disableNotifications(); draw(); }
+    if (e.target.closest('[data-on]')) { await enableNotifications(); draw(); renderNotifyBanner(); }
+    if (e.target.closest('[data-off]')) { await disableNotifications(); draw(); renderNotifyBanner(); }
     if (e.target.closest('[data-test]')) sendTest();
   });
   back.addEventListener('change', (e) => {
@@ -1762,10 +1762,48 @@ function openNotifySheet() {
 }
 
 // Al abrir: lee el estado compartido con el service worker, renueva la suscripción y la lista de avisos
+// Aviso arriba si las notificaciones no están activas en este dispositivo («Ahora no» lo oculta 7 días)
+const NOTIFY_HIDE_KEY = 'teletrabajo:notifyBannerHidden';
+const notifyActive = () => notify.on && canNotify() && Notification.permission === 'granted' && meta.subscribed;
+function renderNotifyBanner() {
+  const el = $('notify-banner');
+  const hiddenUntil = Number(load(NOTIFY_HIDE_KEY, 0)) || 0;
+  if (notifyActive() || Date.now() < hiddenUntil) { el.hidden = true; return; }
+  const perm = canNotify() ? Notification.permission : 'unsupported';
+  const text = perm === 'unsupported'
+    ? (isIOS && !isStandalone()
+      ? 'Para recibirlos en el iPhone, añade Up to 40% a la pantalla de inicio (Compartir › Añadir a pantalla de inicio) y ábrela desde su icono.'
+      : 'Este navegador no puede mostrar notificaciones.')
+    : perm === 'denied'
+      ? 'Están bloqueadas: permite las notificaciones de Up to 40% en los ajustes del móvil o del navegador.'
+      : 'Actívalos para saber cuándo cobras la nómina, si te pasas del 40 % y cuándo se acaba el trimestre.';
+  el.innerHTML = `
+    <span class="nb-icon">${icon('bell', 20)}</span>
+    <span class="nb-text"><b>Avisos desactivados</b><small>${text}</small></span>
+    <span class="nb-actions">
+      ${perm === 'default' || perm === 'granted' ? '<button type="button" class="done-btn" data-nb-on>Activar</button>' : ''}
+      <button type="button" class="text-btn" data-nb-later>Ahora no</button>
+    </span>`;
+  el.hidden = false;
+}
+$('notify-banner').addEventListener('click', async (e) => {
+  if (e.target.closest('[data-nb-on]')) {
+    track('/aviso-activar');
+    await enableNotifications();
+    renderNotifyBanner();
+  }
+  if (e.target.closest('[data-nb-later]')) {
+    save(NOTIFY_HIDE_KEY, Date.now() + 7 * 864e5);
+    renderNotifyBanner();
+  }
+});
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') renderNotifyBanner(); });
+
 (async () => {
   try { meta = (await kvGet('meta')) || {}; } catch (_) { meta = {}; }
   if (notify.on && canPush() && Notification.permission === 'granted' && !meta.subscribed) await subscribePush();
   else storeReminders();
+  renderNotifyBanner();
 })();
 
 // ---------- Aviso de novedades (al abrir la app tras una actualización) ----------
@@ -1774,7 +1812,7 @@ const SEEN_KEY = 'teletrabajo:seenVersion';
 const CHANGELOG = {
   '2.2.0': [
     ['payday', 'Nóminas', 'Los días de cobro de Getafe vienen marcados con un billete (también la paga extra), y puedes marcar otros en Otros › Nómina. El día que cobras sale un aviso al abrir la app.'],
-    ['bell', 'Avisos', 'En ⋯ › Avisos: cobro de la nómina, si te pasas del 40 %, final del trimestre en riesgo, días que caducan y víspera de festivos. Llegan aunque la app esté cerrada.'],
+    ['bell', 'Avisos', 'En ⋯ › Avisos: cobro de la nómina, si te pasas del 40 %, final del trimestre en riesgo, días que caducan y víspera de festivos. Llegan aunque la app esté cerrada; si no los tienes activos, arriba sale un aviso para activarlos.'],
     ['holiday', 'Getafe 2027 revisado', 'Añadidos los días libres del 23 y 24 de diciembre.'],
   ],
   '2.1.0': [
