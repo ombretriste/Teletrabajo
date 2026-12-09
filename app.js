@@ -1,7 +1,7 @@
 'use strict';
 
 // Versión de la app (se ve en la pantalla de inicio). Arreglos y ajustes: 1.0.x; novedades: 1.x.0.
-const APP_VERSION = '2.3.2';
+const APP_VERSION = '2.4.0';
 // Página de donaciones (Ko-fi). Mientras esté vacía, el botón «Invítame a un café» no se muestra.
 const DONATE_URL = 'https://ko-fi.com/omtapps';
 const STORAGE_KEY = 'teletrabajo:v1';
@@ -936,7 +936,7 @@ const HELP = [
     'En <b>⋯ › Días que no caducan</b> se suman con el <b>+</b> cada vez que te den uno. Se gastan al marcarlos con <b>Otros › Días que no caducan</b> y no caducan nunca.',
   ] },
   { icon: 'cloud', title: 'Nube y copias', items: [
-    '<b>⋯ › Sincronización en la nube</b>: con un usuario y una contraseña, tu calendario se mantiene igual en todos tus dispositivos. Para crear la cuenta hace falta la clave de registro. Si cambias días en dos sitios a la vez, de cada día se queda el último cambio.',
+    '<b>⋯ › Sincronización en la nube</b>: con un usuario y una contraseña, tu calendario se mantiene igual en todos tus dispositivos. Crear la cuenta es libre y gratis: solo usuario y contraseña. Si cambias días en dos sitios a la vez, de cada día se queda el último cambio.',
     'El calendario se <b>cifra en tu dispositivo</b> antes de subirse: nadie más puede leerlo. Si olvidas la contraseña, los datos de la nube no se pueden recuperar.',
     '<b>⋯ › Exportar calendario</b> guarda un archivo de texto con tus días y tus días por año; <b>Importar calendario</b> lo carga en otro dispositivo (sustituye el calendario que haya).',
     '<b>⋯ › Opciones de visualización</b>: modo oscuro, claro o automático y el estilo: <b>Apple</b> (por defecto, fondo liso y colores del sistema) u <b>OmT</b> (el de siempre, con fondos de color a elegir).',
@@ -1271,8 +1271,7 @@ async function syncCall(action, extra = {}, account = sync) {
 const syncErrorText = (err) => ({
   auth: 'Usuario o contraseña incorrectos.',
   exists: 'Ese nombre de usuario ya existe. Elige otro o entra con tu cuenta.',
-  'too-many': 'Demasiados intentos. Espera 15 minutos.',
-  invite: 'La clave de registro no es correcta.',
+  'too-many': 'Demasiados intentos. Espera un rato y vuelve a probar.',
   'not-configured': 'Falta conectar la base de datos en Vercel (Storage → Upstash Redis).',
   OperationError: 'No se han podido descifrar los datos de la nube.',
 }[err.message || err.name] || 'No se pudo conectar con la nube. Se reintentará.');
@@ -1376,7 +1375,7 @@ function syncStatusText() {
   return `Al día · ${mins < 1 ? 'hace un momento' : mins < 60 ? `hace ${mins} min` : new Date(sync.at).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' })}`;
 }
 
-function openSyncSheet() {
+function openSyncSheet(startMode = 'login') {
   closeSheet();
   const back = document.createElement('div');
   back.className = 'sheet-backdrop';
@@ -1413,7 +1412,7 @@ function openSyncSheet() {
       <label class="fld"><span>Contraseña</span><input id="s-pass" type="password" autocomplete="${mode === 'create' ? 'new-password' : 'current-password'}" maxlength="128" /></label>
       ${mode === 'create' ? `
       <label class="fld"><span>Repite la contraseña</span><input id="s-pass2" type="password" autocomplete="new-password" maxlength="128" /></label>
-      <label class="fld"><span>Clave de registro</span><input id="s-invite" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="64" placeholder="Clave administrador" /></label>` : ''}
+      <p class="muted small">Gratis y para todos: solo usuario y contraseña.</p>` : ''}
       <p class="form-error" id="s-error" role="alert"></p>
       <div class="body-actions sync-actions">
         <button type="button" class="text-btn sync-done" data-close>Ahora no</button>
@@ -1427,14 +1426,13 @@ function openSyncSheet() {
       if (username.length < 3) return void (err.textContent = 'El usuario debe tener al menos 3 caracteres.');
       if (password.length < 8) return void (err.textContent = 'La contraseña debe tener al menos 8 caracteres.');
       if (mode === 'create' && password !== q('#s-pass2').value) return void (err.textContent = 'Las contraseñas no coinciden.');
-      if (mode === 'create' && !q('#s-invite').value.trim()) return void (err.textContent = 'Introduce la clave de registro.');
       const btn = q('#s-go');
       btn.disabled = true;
       btn.textContent = 'Un momento…';
       err.textContent = '';
       try {
         const account = await deriveAccount(username, password);
-        if (mode === 'create') await syncCall('register', { invite: q('#s-invite').value.trim() }, account);
+        if (mode === 'create') await syncCall('register', {}, account);
         else await syncCall('pull', {}, account); // comprueba usuario y contraseña
         sync = { ...account, at: null };
         saveSync();
@@ -1468,7 +1466,7 @@ function openSyncSheet() {
     }
   });
   if (sync) renderConnected();
-  else renderForm();
+  else renderForm(startMode);
 }
 
 // Mientras la app está abierta, trae cada poco lo cambiado en otros dispositivos; y al volver a ella
@@ -1851,10 +1849,63 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
   renderNotifyBanner();
 })();
 
+// ---------- Gran novedad: la nube, para todos (aviso especial, una vez por dispositivo) ----------
+// Más vistoso que el aviso de novedades normal: pantalla completa con degradado animado, nube que
+// flota, confeti y un botón directo a «Crear cuenta». Sustituye al aviso de novedades de esta versión.
+const CLOUD_LAUNCH_KEY = 'teletrabajo:cloudForAll';
+function maybeShowCloudLaunch(next = () => {}) {
+  if (load(CLOUD_LAUNCH_KEY, false)) return next();
+  save(CLOUD_LAUNCH_KEY, true);
+  save(SEEN_KEY, APP_VERSION); // ya no sale además el aviso de novedades normal
+  track('/nube-para-todos');
+  const connected = !!sync;
+  const confetti = Array.from({ length: 26 }, (_, i) => {
+    const colors = ['#ffd60a', '#ff375f', '#30d158', '#64d2ff', '#ffffff', '#bf5af2'];
+    return `<i style="--x:${(i * 37) % 100}%;--d:${(i % 7) * 0.18}s;--r:${(i * 53) % 360}deg;--c:${colors[i % colors.length]}"></i>`;
+  }).join('');
+  const back = document.createElement('div');
+  back.className = 'launch-backdrop';
+  back.innerHTML = `
+    <div class="launch" role="dialog" aria-modal="true" aria-labelledby="launch-title">
+      <div class="launch-confetti" aria-hidden="true">${confetti}</div>
+      <span class="launch-pill">✨ Gran novedad</span>
+      <div class="launch-cloud" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="76" height="76" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18a4.5 4.5 0 0 1-.5-9A6 6 0 0 1 18 9.5a4 4 0 0 1-.5 8.5z"/><path d="M12 11v5M9.5 13.5L12 11l2.5 2.5"/></svg>
+      </div>
+      <h2 id="launch-title">La nube, para todos</h2>
+      <p class="launch-lead">${connected
+        ? 'Ya la usas. Desde hoy cualquiera puede tener su calendario en la nube, sin clave ni invitación: cuéntaselo a tus compañeros.'
+        : 'Desde hoy cualquiera puede guardar su calendario en la nube y tenerlo en todos sus dispositivos. Sin clave ni invitación.'}</p>
+      <ul class="launch-list">
+        <li><span>🆓</span><span><b>Sin clave de registro</b><small>Crea tu cuenta en un minuto, solo con usuario y contraseña.</small></span></li>
+        <li><span>📱</span><span><b>Móvil, tablet y ordenador</b><small>Marca un día en uno y aparece en los demás.</small></span></li>
+        <li><span>🔒</span><span><b>Cifrado en tu dispositivo</b><small>Nadie más puede leer tu calendario, ni siquiera el servidor.</small></span></li>
+      </ul>
+      <div class="launch-actions">
+        <button class="launch-go" type="button">${connected ? '¡Genial!' : 'Crear mi cuenta gratis'}</button>
+        ${connected ? '' : '<button class="launch-later" type="button">Más tarde</button>'}
+      </div>
+    </div>`;
+  document.body.append(back);
+  const close = (then) => {
+    back.classList.add('closing');
+    setTimeout(() => { back.remove(); then(); }, 260);
+  };
+  back.querySelector('.launch-go').addEventListener('click', () => {
+    if (connected) return close(next);
+    track('/nube-para-todos/crear');
+    close(() => openSyncSheet('create'));
+  });
+  back.querySelector('.launch-later')?.addEventListener('click', () => close(next));
+}
+
 // ---------- Aviso de novedades (al abrir la app tras una actualización) ----------
 // Sale en cada apertura hasta que se marca «No volver a mostrar»; la siguiente versión vuelve a avisar.
 const SEEN_KEY = 'teletrabajo:seenVersion';
 const CHANGELOG = {
+  '2.4.0': [
+    ['cloud', 'La nube, para todos', 'Cualquiera puede crear su cuenta de sincronización en ⋯ › Sincronización en la nube, sin clave de registro: solo usuario y contraseña.'],
+  ],
   '2.3.0': [
     ['counter', 'Resumen en tarjeta', 'El resumen de arriba es ahora una tarjeta con los días disponibles, un anillo con el cupo gastado y los pendientes del año. Al tocarla se abre el resumen completo del trimestre.'],
   ],
@@ -1933,7 +1984,7 @@ function enterApp() {
   setTimeout(() => {
     $('splash').remove();
     body.classList.remove('booting', 'entering');
-    maybeShowUpdates(() => maybeShowPayPopup(maybeShowInstallHint));
+    maybeShowCloudLaunch(() => maybeShowUpdates(() => maybeShowPayPopup(maybeShowInstallHint)));
   }, SPLASH_OUT_MS);
 }
 setTimeout(enterApp, SPLASH_HOLD_MS);

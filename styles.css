@@ -1214,3 +1214,61 @@ main > :not(.brushes) {
 .sp2-legend span { display: inline-flex; align-items: center; gap: 5px; }
 .sp2-legend span::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--dot); }
 .sum-pop .done-btn { margin: 4px 18px 0; }
+
+/* ---------- Gran novedad: la nube, para todos ---------- */
+.launch-backdrop {
+  position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 16px;
+  background: rgba(0, 0, 0, .55); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  animation: fade-in .25s ease;
+}
+.launch-backdrop.closing { animation: fade-out .26s ease forwards; }
+.launch {
+  position: relative; overflow: hidden; width: 100%; max-width: 400px; max-height: calc(100dvh - 32px); overflow-y: auto;
+  display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 26px 22px 20px; text-align: center; color: #fff;
+  border-radius: 30px;
+  background:
+    radial-gradient(80% 60% at 15% 0%, rgba(255, 255, 255, .35), transparent 60%),
+    radial-gradient(70% 60% at 100% 100%, rgba(255, 55, 95, .55), transparent 65%),
+    linear-gradient(140deg, #5ac8fa, #0a84ff 40%, #5e5ce6 75%, #bf5af2);
+  background-size: 140% 140%;
+  box-shadow: 0 30px 80px rgba(10, 132, 255, .45), 0 0 0 1px rgba(255, 255, 255, .18) inset;
+  animation: launch-in .6s cubic-bezier(.2, .9, .25, 1.2) both, launch-bg 9s ease-in-out infinite alternate;
+}
+.launch > *:not(.launch-confetti) { position: relative; z-index: 1; }
+.launch-pill { padding: 6px 12px; border-radius: 999px; background: rgba(255, 255, 255, .22); font-size: 13px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.launch-cloud {
+  display: grid; place-items: center; width: 128px; height: 128px; border-radius: 36px; margin: 4px 0 2px;
+  background: rgba(255, 255, 255, .18); box-shadow: 0 0 0 10px rgba(255, 255, 255, .08), 0 18px 40px rgba(0, 0, 0, .25);
+  animation: launch-float 3.2s ease-in-out infinite;
+}
+.launch-cloud svg { filter: drop-shadow(0 4px 12px rgba(255, 255, 255, .6)); }
+.launch h2 { margin: 0; font-family: ui-rounded, "SF Pro Rounded", -apple-system, sans-serif; font-size: 34px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.05; text-shadow: 0 4px 18px rgba(0, 0, 0, .2); }
+.launch-lead { margin: 0; font-size: 16px; line-height: 1.4; opacity: .95; }
+.launch-list { list-style: none; margin: 2px 0 0; padding: 0; width: 100%; display: grid; gap: 8px; text-align: left; }
+.launch-list li { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 16px; background: rgba(255, 255, 255, .16); }
+.launch-list li > span:first-child { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 11px; background: rgba(255, 255, 255, .9); font-size: 20px; }
+.launch-list li > span:last-child { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.launch-list b { font-size: 15px; font-weight: 700; }
+.launch-list small { font-size: 12.5px; line-height: 1.3; opacity: .92; }
+.launch-actions { width: 100%; display: grid; gap: 6px; margin-top: 4px; }
+.launch-go {
+  width: 100%; padding: 15px; border: 0; border-radius: 999px; background: #fff; color: #0a64d8;
+  font: inherit; font-size: 17px; font-weight: 800; box-shadow: 0 10px 26px rgba(0, 0, 0, .25); cursor: pointer;
+  animation: launch-pulse 2.2s ease-in-out 1s infinite;
+}
+.launch-later { border: 0; background: transparent; color: #fff; opacity: .85; font: inherit; font-size: 15px; padding: 8px; cursor: pointer; }
+.launch-confetti { position: absolute; inset: 0; pointer-events: none; z-index: 0; }
+.launch-confetti i {
+  position: absolute; top: -12px; left: var(--x); width: 8px; height: 13px; border-radius: 2px; background: var(--c);
+  transform: rotate(var(--r)); opacity: 0; animation: launch-confetti 2.6s cubic-bezier(.3, .6, .4, 1) var(--d) 2 both;
+}
+@keyframes launch-in { from { opacity: 0; transform: translateY(40px) scale(.86); } }
+@keyframes launch-bg { from { background-position: 0% 0%; } to { background-position: 100% 100%; } }
+@keyframes launch-float { 50% { transform: translateY(-8px) rotate(-3deg); } }
+@keyframes launch-pulse { 50% { transform: scale(1.03); box-shadow: 0 14px 34px rgba(0, 0, 0, .3), 0 0 0 6px rgba(255, 255, 255, .25); } }
+@keyframes launch-confetti {
+  0% { opacity: 0; transform: translateY(0) rotate(var(--r)); }
+  10% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(560px) rotate(calc(var(--r) + 540deg)); }
+}
+@media (prefers-reduced-motion: reduce) { .launch, .launch-cloud, .launch-go, .launch-confetti i { animation: none; } .launch-confetti { display: none; } }

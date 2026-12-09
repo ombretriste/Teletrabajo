@@ -2,7 +2,7 @@
 
 *by OmT Finance*
 
-Versión **2.3.2** (se muestra en la pantalla de inicio). Las correcciones y ajustes suben el último número (1.0.1); las novedades, el del medio (1.1.0).
+Versión **2.4.0** (se muestra en la pantalla de inicio). Las correcciones y ajustes suben el último número (1.0.1); las novedades, el del medio (1.1.0).
 
 App web instalable (PWA) para llevar el control de los días de teletrabajo por trimestre, con un límite del 40% de los días laborables.
 
@@ -36,7 +36,7 @@ Los datos se guardan en el propio dispositivo (`localStorage` `teletrabajo:v1`) 
 
 ### Sincronización en la nube
 
-Menú ⋯ → Sincronización en la nube: cuenta con usuario y contraseña (crearla pide la misma clave de registro que UnderCTRL, PayCTRL y TaskCTRL). El calendario se cifra en el dispositivo (PBKDF2 + AES-256-GCM) antes de subirse a `api/sync`; el servidor solo guarda un bloque ilegible. Se fusiona día a día: de cada día gana el cambio más reciente (también al desmarcarlo), igual que los días por año y los que no caducan. El modo y el fondo son de cada dispositivo.
+Menú ⋯ → Sincronización en la nube: cuenta con usuario y contraseña (crearla es libre, sin clave de registro, con un límite de 5 cuentas nuevas por IP al día). El calendario se cifra en el dispositivo (PBKDF2 + AES-256-GCM) antes de subirse a `api/sync`; el servidor solo guarda un bloque ilegible. Se fusiona día a día: de cada día gana el cambio más reciente (también al desmarcarlo), igual que los días por año y los que no caducan. El modo y el fondo son de cada dispositivo.
 
 Requiere conectar **Upstash Redis** al proyecto en Vercel (Storage → Upstash Redis, la misma base de datos que las otras apps) y volver a desplegar. Abrir `/api/sync` en el navegador dice si está configurado (`configured: true`).
 

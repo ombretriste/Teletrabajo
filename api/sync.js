@@ -2,7 +2,7 @@
 // El cifrado y el descifrado ocurren en el dispositivo; aquí solo llega un bloque ilegible.
 //
 //   GET  /api/sync                                              -> { configured, vars }  (comprobación)
-//   POST /api/sync { action: 'register', user, auth, invite }  -> crea la cuenta (requiere la clave de registro)
+//   POST /api/sync { action: 'register', user, auth }           -> cualquiera puede crear su cuenta
 //   POST /api/sync { action: 'pull', user, auth }              -> { rev, blob, at }
 //   POST /api/sync { action: 'push', user, auth, blob, baseRev } -> { rev } | 409 { rev }
 //
@@ -10,7 +10,6 @@
 // ambos calculados en el dispositivo. El servidor solo guarda el SHA-256 de `auth`.
 // Almacenamiento: Upstash Redis (integración de Vercel), vía su API REST. Las claves empiezan por
 // «u40:», así que comparte base de datos con UnderCTRL («fin:»), PayCTRL («nom:») y TaskCTRL («tsk:») sin mezclarse.
-// La clave de registro es la misma que la de UnderCTRL y PayCTRL.
 
 // Variables de la base de datos. Al conectar Upstash a un segundo proyecto, Vercel puede ponerles
 // un prefijo propio (p. ej. NOMINAS_KV_REST_API_URL o STORAGE_REST_API_URL), así que se busca
@@ -31,10 +30,7 @@ const MAX_BLOB = 2 * 1024 * 1024;
 const MAX_FAILS = 10;          // intentos fallidos de contraseña…
 const FAIL_WINDOW_S = 15 * 60; // …por cada 15 minutos
 const HEX64 = /^[a-f0-9]{64}$/;
-// Clave de registro para crear cuentas nuevas. Se guarda solo su SHA-256; se puede cambiar
-// sin tocar el código con la variable de entorno SIGNUP_CODE (texto) en Vercel.
-const SIGNUP_CODE_SHA256 = 'ac1d2e03863dfb13990eb55aff6af1041c1b837f64c9f9fd5926bc7347c5c3db';
-const MAX_SIGNUP_FAILS = 10; // intentos de clave de registro incorrecta por IP cada 15 min
+const MAX_SIGNUPS_PER_IP = 5;
 // Escritura condicionada a la revisión: evita pisar cambios de otro dispositivo.
 const PUSH_SCRIPT = `
 local rev = tonumber(redis.call('HGET', KEYS[1], 'rev') or '0')
@@ -93,19 +89,15 @@ module.exports = async (req, res) => {
     const verifier = await sha256hex(auth);
 
     if (action === 'register') {
-      // Límite por IP para que la clave de registro no se pueda adivinar probando.
+      // Límite de cinco cuentas nuevas por IP cada 24 horas.
       const ip = String(req.headers?.['x-forwarded-for'] || req.headers?.['x-real-ip'] || 'desconocida').split(',')[0].trim();
-      const ipKey = `u40:signupfail:${await sha256hex(ip)}`;
-      if ((Number(await redis('GET', ipKey)) || 0) >= MAX_SIGNUP_FAILS) return res.status(429).json({ error: 'too-many' });
-      const expected = process.env.SIGNUP_CODE ? await sha256hex(process.env.SIGNUP_CODE) : SIGNUP_CODE_SHA256;
-      const given = await sha256hex(String(body.invite ?? '').trim());
-      if (!sameHex(given, expected)) {
-        await redis('INCR', ipKey);
-        await redis('EXPIRE', ipKey, FAIL_WINDOW_S);
-        return res.status(403).json({ error: 'invite' });
-      }
+      const ipKey = `u40:signup:${await sha256hex(ip)}`;
+      const signups = Number(await redis('GET', ipKey)) || 0;
+      if (await redis('HGET', key, 'verifier')) return res.status(409).json({ error: 'exists' });
+      if (signups >= MAX_SIGNUPS_PER_IP) return res.status(429).json({ error: 'too-many' });
       const created = await redis('HSETNX', key, 'verifier', verifier);
       if (!created) return res.status(409).json({ error: 'exists' });
+      if ((Number(await redis('INCR', ipKey)) || 0) === 1) await redis('EXPIRE', ipKey, 86400);
       await redis('HSET', key, 'rev', 0, 'created', Date.now());
       return res.status(200).json({ rev: 0 });
     }
