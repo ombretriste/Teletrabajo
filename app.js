@@ -1,7 +1,7 @@
 'use strict';
 
 // Versión de la app (se ve en la pantalla de inicio). Arreglos y ajustes: 1.0.x; novedades: 1.x.0.
-const APP_VERSION = '2.4.0';
+const APP_VERSION = '2.4.1';
 // Página de donaciones (Ko-fi). Mientras esté vacía, el botón «Invítame a un café» no se muestra.
 const DONATE_URL = 'https://ko-fi.com/omtapps';
 const STORAGE_KEY = 'teletrabajo:v1';
@@ -163,7 +163,7 @@ function nationalHolidays(year) {
 
 // Calendarios de planta (menú ⋯ › Cambiar calendario): festivos locales y días libres de cada planta,
 // que se suman a los nacionales y cuentan como festivos (no laborables). Se elige en cada dispositivo.
-// Getafe 2027: calendario «Jornada general y partida» de Airbus Getafe (CCOO). Sevilla, pendiente de su calendario.
+// Getafe 2027: calendario «Jornada general y partida» de Airbus Getafe (CCOO). Sevilla 2027: calendario de San Pablo.
 const PLANT_FREE = 'Día libre de planta';
 const PLANTS = {
   getafe: { name: 'Getafe', days: {
@@ -185,7 +185,22 @@ const PLANTS = {
     '2027-08-27': 'normal', '2027-09-28': 'normal', '2027-10-28': 'normal', '2027-11-26': 'normal',
     '2027-12-17': 'extra', '2027-12-23': 'normal',
   } },
-  sevilla: { name: 'Sevilla', days: {}, pays: {} },
+  // Sevilla 2027: «Calendario laboral 2027 San Pablo» (provisional). Sin días de cobro marcados.
+  sevilla: { name: 'Sevilla', days: {
+    '2027-03-01': 'Día de Andalucía (se pasa al lunes)',
+    '2027-03-25': 'Jueves Santo',
+    '2027-04-14': 'Festivo local',
+    '2027-05-27': 'Corpus Christi',
+    '2027-08-16': 'Asunción de la Virgen (se pasa al lunes)',
+    '2027-01-04': PLANT_FREE, '2027-01-05': PLANT_FREE,
+    '2027-03-24': PLANT_FREE,
+    '2027-04-15': PLANT_FREE, '2027-04-16': PLANT_FREE,
+    '2027-05-28': PLANT_FREE,
+    '2027-10-11': PLANT_FREE,
+    '2027-12-07': PLANT_FREE, '2027-12-24': PLANT_FREE,
+    '2027-12-27': PLANT_FREE, '2027-12-28': PLANT_FREE, '2027-12-29': PLANT_FREE,
+    '2027-12-30': PLANT_FREE, '2027-12-31': PLANT_FREE,
+  }, pays: {} },
 };
 let plant = 'getafe';
 try { const p = localStorage.getItem(PLANT_KEY); if (PLANTS[p]) plant = p; } catch (_) { /* sin almacenamiento */ }
