@@ -1,7 +1,7 @@
 'use strict';
 
 // Versión de la app (se ve en la pantalla de inicio). Arreglos y ajustes: 1.0.x; novedades: 1.x.0.
-const APP_VERSION = '2.4.1';
+const APP_VERSION = '2.5.0';
 // Página de donaciones (Ko-fi). Mientras esté vacía, el botón «Invítame a un café» no se muestra.
 const DONATE_URL = 'https://ko-fi.com/omtapps';
 const STORAGE_KEY = 'teletrabajo:v1';
@@ -67,6 +67,7 @@ const ICONS = {
   sparkle: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>',
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.9.7c0 1.7-2.5 2.2-2.5 3.8"/><circle cx="12" cy="17" r=".6" fill="currentColor"/>',
   next: '<path d="M10 7l5 5-5 5"/>',
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-2.8 1.17V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-2.9-1.08l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 3.09 14H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.28-2.9l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 10 3.09V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 2.8 1.18l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 20.91 10H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
   bell: '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
   payday: '<rect x="2.5" y="6.5" width="19" height="11" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6 9.5v5M18 9.5v5"/>',
   counter: '<circle cx="12" cy="12" r="8"/><path d="M12 4v8l5.5 3"/><path d="M8 20.5h8"/>',
@@ -161,7 +162,7 @@ function nationalHolidays(year) {
   return list;
 }
 
-// Calendarios de planta (menú ⋯ › Cambiar calendario): festivos locales y días libres de cada planta,
+// Calendarios de planta (menú ⋯ › Mis días › Cambiar calendario): festivos locales y días libres de cada planta,
 // que se suman a los nacionales y cuentan como festivos (no laborables). Se elige en cada dispositivo.
 // Getafe 2027: calendario «Jornada general y partida» de Airbus Getafe (CCOO). Sevilla 2027: calendario de San Pablo.
 const PLANT_FREE = 'Día libre de planta';
@@ -703,33 +704,59 @@ $('quarter-current').addEventListener('click', goToday);
 // página virtual. Solo se envía el nombre de la función, nunca los datos del calendario.
 const track = (path) => { try { window.va?.('pageview', { path }); } catch (_) { /* sin analítica */ } };
 
+// Por bloques desplegables, como en UnderCTRL: al abrir uno se cierra el otro
 const MENU = [
   { label: 'Ir al trimestre actual', path: '/trimestre-actual', icon: 'today', run: () => goToday() },
-  { label: 'Días de vacaciones y libre', path: '/dias-por-ano', icon: 'allow', run: () => openAllowanceSheet() },
-  { label: 'Días que no caducan', path: '/dias-no-caducan', icon: 'nonexp', run: () => openNonexpSheet() },
-  { label: 'Cambiar calendario', path: '/calendario-planta', icon: 'today', run: () => openPlantSheet() },
-  { label: 'Avisos', path: '/avisos', icon: 'bell', run: () => openNotifySheet() },
-  { label: 'Sincronización en la nube', path: '/sincronizacion', icon: 'cloud', run: () => openSyncSheet() },
-  { label: 'Opciones de visualización', path: '/visualizacion', icon: 'palette', run: () => openDisplaySheet() },
-  { label: 'Exportar calendario', path: '/exportar', icon: 'download', run: () => exportCalendar() },
-  { label: 'Importar calendario', path: '/importar', icon: 'upload', run: () => $('import-input').click() },
-  { label: 'Instrucciones de uso', path: '/instrucciones', icon: 'help', run: () => openHelpSheet() },
-  { label: 'Información', path: '/informacion', icon: 'info', run: () => openInfoSheet() },
+  { label: 'Mis días', icon: 'allow', items: [
+    { label: 'Días de vacaciones y libre', path: '/dias-por-ano', run: () => openAllowanceSheet() },
+    { label: 'Días que no caducan', path: '/dias-no-caducan', run: () => openNonexpSheet() },
+    { label: 'Cambiar calendario', path: '/calendario-planta', run: () => openPlantSheet() },
+  ] },
+  { label: 'Ajustes', icon: 'gear', items: [
+    { label: 'Avisos', path: '/avisos', run: () => openNotifySheet() },
+    { label: 'Opciones de visualización', path: '/visualizacion', run: () => openDisplaySheet() },
+  ] },
+  { label: 'Nube y copias', icon: 'cloud', items: [
+    { label: 'Sincronización en la nube', path: '/sincronizacion', run: () => openSyncSheet() },
+    { label: 'Exportar calendario', path: '/exportar', run: () => exportCalendar() },
+    { label: 'Importar calendario', path: '/importar', run: () => $('import-input').click() },
+  ] },
+  { label: 'Ayuda', icon: 'help', items: [
+    { label: 'Instrucciones de uso', path: '/instrucciones', run: () => openHelpSheet() },
+    { label: 'Información', path: '/informacion', run: () => openInfoSheet() },
+  ] },
 ];
 
 function openMenu() {
   const menu = $('menu');
-  menu.innerHTML = MENU.map((m, i) =>
-    `<button class="menu-item" role="menuitem" data-i="${i}">${icon(m.icon, 20)}<span>${m.label}</span></button>`).join('');
-  menu.querySelectorAll('.menu-item').forEach((b) => b.addEventListener('click', () => {
+  menu.innerHTML = MENU.map((m, i) => (m.items ? `
+    <button class="menu-item menu-group" role="menuitem" aria-expanded="false">${icon(m.icon, 20)}<span>${m.label}</span><i class="menu-chev">${icon('next', 16)}</i></button>
+    <div class="menu-sub" role="group" aria-label="${m.label}" inert><div>
+      ${m.items.map((x, j) => `<button class="menu-item" role="menuitem" data-i="${i}" data-j="${j}"><span>${x.label}</span></button>`).join('')}
+    </div></div>`
+    : `<button class="menu-item" role="menuitem" data-i="${i}">${icon(m.icon, 20)}<span>${m.label}</span></button>`)).join('');
+  const groups = [...menu.querySelectorAll('.menu-group')];
+  groups.forEach((g) => g.addEventListener('click', () => {
+    const open = g.getAttribute('aria-expanded') !== 'true';
+    groups.forEach((x) => {
+      const on = x === g && open;
+      x.setAttribute('aria-expanded', String(on));
+      x.nextElementSibling.inert = !on;
+    });
+  }));
+  menu.querySelectorAll('.menu-item[data-i]').forEach((b) => b.addEventListener('click', () => {
+    const m = MENU[b.dataset.i];
+    const it = b.dataset.j === undefined ? m : m.items[b.dataset.j];
     closeMenu();
-    track(MENU[b.dataset.i].path);
-    MENU[b.dataset.i].run();
+    track(it.path);
+    it.run();
   }));
   const r = $('menu-btn').getBoundingClientRect();
   menu.style.top = `${r.bottom + 6}px`;
   menu.style.right = `${Math.max(8, window.innerWidth - r.right)}px`;
+  menu.style.maxHeight = `${Math.max(160, window.innerHeight - r.bottom - 18)}px`;
   menu.hidden = false;
+  menu.scrollTop = 0;
   $('menu-btn').setAttribute('aria-expanded', 'true');
 }
 
@@ -930,7 +957,7 @@ const HELP = [
     'Elige un <b>tipo de día</b> en los botones y toca los días del calendario. Para desmarcar un día, vuelve a tocarlo con el mismo tipo.',
     '<b>Teletrabajo</b>, <b>Libre disposición</b>, <b>Vacaciones</b> y <b>Otros</b> tienen una flecha: al tocarlos se abre un menú con sus variantes (medio día, año anterior…). El botón muestra la que tengas elegida.',
     'Un <b>medio día de teletrabajo</b> y un <b>medio día libre</b> se pueden combinar en el mismo día: marca uno y luego el otro.',
-    'Los <b>festivos nacionales</b> ya vienen marcados (incluido Viernes Santo), y también los festivos locales y días libres de tu planta: elígela en <b>⋯ › Cambiar calendario</b> (Getafe o Sevilla; su nombre sale arriba). Otros festivos márcalos con <b>Festivo</b>.',
+    'Los <b>festivos nacionales</b> ya vienen marcados (incluido Viernes Santo), y también los festivos locales y días libres de tu planta: elígela en <b>⋯ › Mis días › Cambiar calendario</b> (Getafe o Sevilla; su nombre sale arriba). Otros festivos márcalos con <b>Festivo</b>.',
   ] },
   { icon: 'other', title: 'Qué cuenta cada tipo', items: [
     '<b>Teletrabajo</b> suma 1 día y <b>medio día de teletrabajo</b>, 0,5.',
@@ -943,18 +970,18 @@ const HELP = [
     'El día que cobras, al abrir la app sale un aviso con la fecha de la siguiente.',
   ] },
   { icon: 'bell', title: 'Avisos', items: [
-    'En <b>⋯ › Avisos</b> se activan las notificaciones de este dispositivo (en iPhone, con la app añadida a la pantalla de inicio). Llegan aunque la app esté cerrada, por la mañana.',
+    'En <b>⋯ › Ajustes › Avisos</b> se activan las notificaciones de este dispositivo (en iPhone, con la app añadida a la pantalla de inicio). Llegan aunque la app esté cerrada, por la mañana.',
     'Avisa del <b>cobro de la nómina</b>, si en algún trimestre estás <b>por encima del 40 %</b>, dos semanas y cinco días antes del <b>final del trimestre</b> si vas por encima del 40 %, de los <b>días que caducan</b> sin gastar y la víspera de los <b>festivos</b>. Cada aviso se puede quitar.',
   ] },
   { icon: 'allow', title: 'Vacaciones, libre y días que no caducan', items: [
-    'En <b>⋯ › Días de vacaciones y libre</b> se cambian los días de cada año (por defecto 21 de vacaciones y 4 de libre disposición), también solo para años concretos.',
-    'En <b>⋯ › Días que no caducan</b> se suman con el <b>+</b> cada vez que te den uno. Se gastan al marcarlos con <b>Otros › Días que no caducan</b> y no caducan nunca.',
+    'En <b>⋯ › Mis días › Días de vacaciones y libre</b> se cambian los días de cada año (por defecto 21 de vacaciones y 4 de libre disposición), también solo para años concretos.',
+    'En <b>⋯ › Mis días › Días que no caducan</b> se suman con el <b>+</b> cada vez que te den uno. Se gastan al marcarlos con <b>Otros › Días que no caducan</b> y no caducan nunca.',
   ] },
   { icon: 'cloud', title: 'Nube y copias', items: [
-    '<b>⋯ › Sincronización en la nube</b>: con un usuario y una contraseña, tu calendario se mantiene igual en todos tus dispositivos. Crear la cuenta es libre y gratis: solo usuario y contraseña. Si cambias días en dos sitios a la vez, de cada día se queda el último cambio.',
+    '<b>⋯ › Nube y copias › Sincronización en la nube</b>: con un usuario y una contraseña, tu calendario se mantiene igual en todos tus dispositivos. Crear la cuenta es libre y gratis: solo usuario y contraseña. Si cambias días en dos sitios a la vez, de cada día se queda el último cambio.',
     'El calendario se <b>cifra en tu dispositivo</b> antes de subirse: nadie más puede leerlo. Si olvidas la contraseña, los datos de la nube no se pueden recuperar.',
-    '<b>⋯ › Exportar calendario</b> guarda un archivo de texto con tus días y tus días por año; <b>Importar calendario</b> lo carga en otro dispositivo (sustituye el calendario que haya).',
-    '<b>⋯ › Opciones de visualización</b>: modo oscuro, claro o automático y el estilo: <b>Apple</b> (por defecto, fondo liso y colores del sistema) u <b>OmT</b> (el de siempre, con fondos de color a elegir).',
+    '<b>⋯ › Nube y copias › Exportar calendario</b> guarda un archivo de texto con tus días y tus días por año; <b>Importar calendario</b> lo carga en otro dispositivo (sustituye el calendario que haya).',
+    '<b>⋯ › Ajustes › Opciones de visualización</b>: modo oscuro, claro o automático y el estilo: <b>Apple</b> (por defecto, fondo liso y colores del sistema) u <b>OmT</b> (el de siempre, con fondos de color a elegir).',
   ] },
 ];
 const helpOpen = new Set();
@@ -1919,21 +1946,21 @@ function maybeShowCloudLaunch(next = () => {}) {
 const SEEN_KEY = 'teletrabajo:seenVersion';
 const CHANGELOG = {
   '2.4.0': [
-    ['cloud', 'La nube, para todos', 'Cualquiera puede crear su cuenta de sincronización en ⋯ › Sincronización en la nube, sin clave de registro: solo usuario y contraseña.'],
+    ['cloud', 'La nube, para todos', 'Cualquiera puede crear su cuenta de sincronización en ⋯ › Nube y copias › Sincronización en la nube, sin clave de registro: solo usuario y contraseña.'],
   ],
   '2.3.0': [
     ['counter', 'Resumen en tarjeta', 'El resumen de arriba es ahora una tarjeta con los días disponibles, un anillo con el cupo gastado y los pendientes del año. Al tocarla se abre el resumen completo del trimestre.'],
   ],
   '2.2.0': [
     ['payday', 'Nóminas', 'Los días de cobro de Getafe vienen marcados con un billete (también la paga extra), y puedes marcar otros en Otros › Nómina. El día que cobras sale un aviso al abrir la app.'],
-    ['bell', 'Avisos', 'En ⋯ › Avisos: cobro de la nómina, si te pasas del 40 %, final del trimestre en riesgo, días que caducan y víspera de festivos. Llegan aunque la app esté cerrada; si no los tienes activos, arriba sale un aviso para activarlos.'],
+    ['bell', 'Avisos', 'En ⋯ › Ajustes › Avisos: cobro de la nómina, si te pasas del 40 %, final del trimestre en riesgo, días que caducan y víspera de festivos. Llegan aunque la app esté cerrada; si no los tienes activos, arriba sale un aviso para activarlos.'],
     ['holiday', 'Getafe 2027 revisado', 'Añadidos los días libres del 23 y 24 de diciembre.'],
   ],
   '2.1.0': [
-    ['holiday', 'Calendario de planta', 'En ⋯ › Cambiar calendario eliges Getafe o Sevilla. Los festivos locales y los días libres de la planta se marcan solos como festivos (Getafe 2027 ya está incluido). El nombre sale arriba, junto al título.'],
+    ['holiday', 'Calendario de planta', 'En ⋯ › Mis días › Cambiar calendario eliges Getafe o Sevilla. Los festivos locales y los días libres de la planta se marcan solos como festivos (Getafe 2027 ya está incluido). El nombre sale arriba, junto al título.'],
   ],
   '2.0.0': [
-    ['palette', 'Nuevo estilo Apple', 'Fondo liso, tarjetas sin borde, iconos en cuadrados de color y los colores del sistema, como en UnderCTRL y PayCTRL. El estilo de siempre sigue en ⋯ › Opciones de visualización › OmT.'],
+    ['palette', 'Nuevo estilo Apple', 'Fondo liso, tarjetas sin borde, iconos en cuadrados de color y los colores del sistema, como en UnderCTRL y PayCTRL. El estilo de siempre sigue en ⋯ › Ajustes › Opciones de visualización › OmT.'],
     ['tele', 'Teletrabajo a hoy', 'El tercer cuadro muestra el % de teletrabajo sobre los laborables transcurridos del trimestre y cambia cada día.'],
   ],
   '1.3.0': [

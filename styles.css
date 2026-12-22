@@ -1272,3 +1272,16 @@ main > :not(.brushes) {
   100% { opacity: 0; transform: translateY(560px) rotate(calc(var(--r) + 540deg)); }
 }
 @media (prefers-reduced-motion: reduce) { .launch, .launch-cloud, .launch-go, .launch-confetti i { animation: none; } .launch-confetti { display: none; } }
+
+/* Menú ⋯ por bloques desplegables (como en UnderCTRL) */
+#menu { overflow-y: auto; overscroll-behavior: contain; }
+.menu-group > span { flex: 1; text-align: left; }
+.menu-chev { display: grid; margin-left: 10px; transition: transform .22s; }
+#menu .menu-chev svg { color: var(--muted); }
+.menu-group[aria-expanded="true"] .menu-chev { transform: rotate(90deg); }
+.menu-group[aria-expanded="true"] > span { font-weight: 600; }
+.menu-sub { display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows .22s ease, visibility .22s; }
+.menu-sub > div { min-height: 0; overflow: hidden; }
+.menu-group[aria-expanded="true"] + .menu-sub { grid-template-rows: 1fr; visibility: visible; }
+.menu-sub .menu-item { padding: 10px 12px 10px 44px; font-size: 15px; text-align: left; }
+@media (prefers-reduced-motion: reduce) { .menu-sub, .menu-chev { transition: none; } }
