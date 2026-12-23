@@ -1,7 +1,7 @@
 'use strict';
 
 // Versión de la app (se ve en la pantalla de inicio). Arreglos y ajustes: 1.0.x; novedades: 1.x.0.
-const APP_VERSION = '2.5.0';
+const APP_VERSION = '2.5.1';
 // Página de donaciones (Ko-fi). Mientras esté vacía, el botón «Invítame a un café» no se muestra.
 const DONATE_URL = 'https://ko-fi.com/omtapps';
 const STORAGE_KEY = 'teletrabajo:v1';
@@ -2018,7 +2018,7 @@ function maybeShowUpdates(next = () => {}) {
 // Sin botón Entrar: el logo aparece (el arco se dibuja), se ve un instante y se pasa sola a la app
 // con la transición de cristal, como en ChatCTRL.
 const SPLASH_HOLD_MS = 1700;
-const SPLASH_OUT_MS = 1200;
+const SPLASH_OUT_MS = 700; // lo que dura splash-glass
 function enterApp() {
   const body = document.body;
   if (!$('splash') || body.classList.contains('entering')) return;
